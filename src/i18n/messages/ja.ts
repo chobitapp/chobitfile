@@ -63,8 +63,13 @@ export const ja = {
       pageCountDescription: "1〜1,000 ページまで指定できます（A4 縦）",
       pageCountUnits: "ページ",
       style: "内容のスタイル",
+      embedFont: "フォントを埋め込む",
+      embedFontDescription:
+        "M PLUS 1p（約 1.7 MB）を読み込み、使った文字だけを PDF に埋め込みます。オフのときは埋め込まず、閲覧環境のフォントで表示されます",
       preview: "生成内容",
       previewPages: "ページ",
+      previewEmbedded: "フォント埋め込み",
+      previewNotEmbedded: "フォント埋め込みなし",
     },
     styles: {
       english: {
@@ -186,8 +191,12 @@ export type Messages = {
       pageCountDescription: string;
       pageCountUnits: string;
       style: string;
+      embedFont: string;
+      embedFontDescription: string;
       preview: string;
       previewPages: string;
+      previewEmbedded: string;
+      previewNotEmbedded: string;
     };
     styles: Record<
       SamplePdfStyle,

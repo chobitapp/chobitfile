@@ -1,7 +1,18 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { SAMPLE_PDF_STYLES } from "../lib/types";
 import { hasPdfEof, isPdfSignature } from "./pdf";
 import { generateSamplePdf } from "./sample-pdf";
+import { JA_HEADINGS, JA_SENTENCES } from "./sample-pdf-content";
+import { parseTrueType } from "./truetype";
+
+const embedFont = parseTrueType(
+  new Uint8Array(
+    readFileSync(
+      new URL("../../public/fonts/MPLUS1p-Regular.ttf", import.meta.url),
+    ),
+  ),
+);
 
 const FIXED_DATE = new Date(Date.UTC(2026, 0, 2, 3, 4, 5));
 
@@ -103,4 +114,60 @@ describe("generateSamplePdf", () => {
       );
     },
   );
+});
+
+describe("generateSamplePdf（フォント埋め込み）", () => {
+  it.each(SAMPLE_PDF_STYLES)("%s で有効な PDF になる", (style) => {
+    const pdf = generateSamplePdf({
+      pageCount: 4,
+      style,
+      creationDate: FIXED_DATE,
+      embedFont,
+    });
+    const text = decode(pdf);
+    expect(text.match(/\/Type \/Page /g)).toHaveLength(4);
+    expect(text).not.toContain("/Helvetica");
+    expect(text).not.toContain("/HeiseiMin-W3");
+    expectValidXref(text);
+  });
+
+  it("サブセットにしたフォントを ToUnicode 付きで埋め込む", () => {
+    const pdf = generateSamplePdf({
+      pageCount: 2,
+      style: "japanese",
+      creationDate: FIXED_DATE,
+      embedFont,
+    });
+    const text = decode(pdf);
+    expect(text).toMatch(/\/BaseFont \/[A-Z]{6}\+MPLUS1p-Regular/);
+    expect(text).toContain("/Subtype /CIDFontType2");
+    expect(text).toContain("/Encoding /Identity-H");
+    expect(text).toContain("/CIDToGIDMap /Identity");
+    expect(text).toMatch(/\/ToUnicode \d+ 0 R/);
+
+    const [, length, length1] =
+      /\/Length (\d+) \/Length1 (\d+) >>\nstream\n/.exec(text) ?? [];
+    expect(Number(length)).toBe(Number(length1));
+    expect(Number(length)).toBeLessThan(500_000);
+  });
+
+  it("白紙ではフォントを埋め込まない", () => {
+    const text = decode(
+      generateSamplePdf({ pageCount: 2, style: "blank", embedFont }),
+    );
+    expect(text).not.toContain("/FontFile2");
+    expect(text).toContain("/Resources");
+  });
+
+  it("本文素材の文字はすべて埋め込みフォントに収録されている", () => {
+    const chars = new Set([
+      ...JA_SENTENCES.join(""),
+      ...JA_HEADINGS.join(""),
+      ..."第０１２３４５６７８９章　",
+    ]);
+    const missing = [...chars].filter(
+      (ch) => embedFont.glyphIdOf(ch.codePointAt(0) ?? 0) === 0,
+    );
+    expect(missing).toEqual([]);
+  });
 });

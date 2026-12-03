@@ -40,6 +40,7 @@ import {
   DEFAULT_BULK_NAME_LOCALE,
   DEFAULT_BULK_NAME_MODE,
   DEFAULT_BULK_TYPES,
+  DEFAULT_SAMPLE_PDF_EMBED_FONT,
   DEFAULT_SAMPLE_PDF_PAGES,
   DEFAULT_SAMPLE_PDF_STYLE,
   FILE_TYPE_LABELS,
@@ -104,6 +105,10 @@ function AppInner() {
     DEFAULT_SAMPLE_PDF_STYLE,
   );
 
+  const [sampleEmbedFont, setSampleEmbedFont] = useState(
+    DEFAULT_SAMPLE_PDF_EMBED_FONT,
+  );
+
   const target = targetBytesFor(params.sizeMb, params.boundary);
   const filename = buildFilename(params.type, params.sizeMb, params.boundary);
   const selectedBulkTypes = useMemo(
@@ -160,6 +165,7 @@ function AppInner() {
   const samplePdfFilename = buildSamplePdfFilename(
     sampleStyle,
     samplePageCount,
+    sampleEmbedFont,
   );
 
   const sizeOptions = useMemo(
@@ -475,6 +481,15 @@ npm i -g chobitfile`;
                     description={t.sample.styles[sampleStyle].description}
                     isDisabled={isGenerating}
                   />
+
+                  <Switch
+                    label={t.sample.form.embedFont}
+                    description={t.sample.form.embedFontDescription}
+                    value={sampleEmbedFont}
+                    onChange={setSampleEmbedFont}
+                    labelSpacing="spread"
+                    isDisabled={isGenerating}
+                  />
                 </FormLayout>
 
                 <VStack gap={1}>
@@ -485,7 +500,10 @@ npm i -g chobitfile`;
                     {samplePdfFilename} /{" "}
                     {samplePageCount.toLocaleString(params.lang)}{" "}
                     {t.sample.form.previewPages} /{" "}
-                    {t.sample.styles[sampleStyle].label}
+                    {t.sample.styles[sampleStyle].label} /{" "}
+                    {sampleEmbedFont
+                      ? t.sample.form.previewEmbedded
+                      : t.sample.form.previewNotEmbedded}
                   </Text>
                 </VStack>
 
@@ -512,6 +530,7 @@ npm i -g chobitfile`;
                     void generateSamplePdf({
                       style: sampleStyle,
                       pageCount: samplePageCount,
+                      embedFont: sampleEmbedFont,
                     });
                   }}
                 />

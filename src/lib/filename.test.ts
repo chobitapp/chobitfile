@@ -58,5 +58,11 @@ describe("filename", () => {
     expect(isValidSamplePdfFilename("chobitfile-sample-comic-5p.pdf")).toBe(
       false,
     );
+    expect(buildSamplePdfFilename("table", 3, true)).toBe(
+      "chobitfile-sample-table-3p-embedded.pdf",
+    );
+    expect(
+      isValidSamplePdfFilename("chobitfile-sample-table-3p-embedded.pdf"),
+    ).toBe(true);
   });
 });

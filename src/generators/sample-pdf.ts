@@ -1,13 +1,11 @@
-import { utf8 } from "../lib/bytes";
 import type { SamplePdfStyle } from "../lib/types";
+import { PdfWriter } from "./pdf-writer";
 import {
   createRandom,
   EN_HEADING_WORDS,
   JA_HEADINGS,
   JA_SENTENCES,
-  type LatinFont,
   LOREM_WORDS,
-  latinTextWidth,
   pick,
   randomInt,
   SHAPE_COLORS,
@@ -15,12 +13,24 @@ import {
   TABLE_ITEM_ADJECTIVES,
   TABLE_ITEM_NOUNS,
 } from "./sample-pdf-content";
+import {
+  EmbeddedFontSet,
+  type FontRole,
+  type PdfFontSet,
+  StandardFontSet,
+} from "./sample-pdf-fonts";
+import type { TrueTypeFont } from "./truetype";
 
 export type SamplePdfOptions = {
   pageCount: number;
   style: SamplePdfStyle;
   /** Info 辞書の CreationDate。省略時は現在時刻 */
   creationDate?: Date;
+  /**
+   * 埋め込むフォント。指定するとすべての文字をこのフォントで描き、使った字形だけを埋め込む。
+   * 省略時は埋め込まず、標準フォントと日本語フォントを名前で参照する
+   */
+  embedFont?: TrueTypeFont;
 };
 
 /** 1 ページに描く内容。mixed は生成時にこのどれかへ展開する */
@@ -43,39 +53,8 @@ const BODY_BOTTOM = 72;
 const CONTENT_WIDTH = PAGE_WIDTH - MARGIN_X * 2;
 const CONTENT_TOP = PAGE_HEIGHT - MARGIN_TOP;
 
-/**
- * フォントのリソース名。
- * F3 / F4 は埋め込まない日本語フォントで、ビューアが手持ちの明朝・ゴシックで代替表示する。
- * 埋め込むと 1 MB を超える上に、フォントのライセンスも絡むため避けている。
- */
-const FONT = {
-  latin: "F1",
-  latinBold: "F2",
-  jaMincho: "F3",
-  jaGothic: "F4",
-} as const;
-
-type FontKey = keyof typeof FONT;
-
 function num(n: number): string {
   return Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/\.?0+$/, "");
-}
-
-function escapeLatin(text: string): string {
-  // ASCII 以外は WinAnsi で表せない文字を含みうるので、本文素材は ASCII に限っている
-  if (!/^[\x20-\x7e]*$/.test(text)) {
-    throw new Error(`ASCII 以外の文字は Helvetica で描けません: ${text}`);
-  }
-  return `(${text.replace(/[\\()]/g, (c) => `\\${c}`)})`;
-}
-
-/** UniJIS-UCS2-H 用に、BMP の文字を UTF-16BE の 16 進文字列にする */
-function hexUcs2(text: string): string {
-  let hex = "";
-  for (let i = 0; i < text.length; i++) {
-    hex += text.charCodeAt(i).toString(16).padStart(4, "0");
-  }
-  return `<${hex}>`;
 }
 
 function toFullWidthDigits(n: number): string {
@@ -87,6 +66,12 @@ function toFullWidthDigits(n: number): string {
 /** コンテンツストリームの描画命令を貯める */
 class Canvas {
   private readonly ops: string[] = [];
+
+  constructor(private readonly fonts: PdfFontSet) {}
+
+  measure(font: FontRole, size: number, text: string): number {
+    return this.fonts.width(font, text, size);
+  }
 
   toString(): string {
     return this.ops.join("\n");
@@ -152,53 +137,49 @@ class Canvas {
     return this;
   }
 
-  text(font: FontKey, size: number, x: number, y: number, text: string): this {
-    const encoded =
-      font === "jaMincho" || font === "jaGothic"
-        ? hexUcs2(text)
-        : escapeLatin(text);
+  text(font: FontRole, size: number, x: number, y: number, text: string): this {
     this.ops.push(
-      `BT /${FONT[font]} ${num(size)} Tf ${num(x)} ${num(y)} Td ${encoded} Tj ET`,
+      `BT /${this.fonts.resourceName(font)} ${num(size)} Tf ${num(x)} ${num(y)} Td ${this.fonts.encode(font, text)} Tj ET`,
     );
     return this;
   }
 }
 
-function latinFontOf(font: "latin" | "latinBold"): LatinFont {
-  return font === "latinBold" ? "bold" : "regular";
-}
-
 function textRight(
   canvas: Canvas,
-  font: "latin" | "latinBold",
+  font: FontRole,
   size: number,
   right: number,
   y: number,
   text: string,
 ) {
-  const w = latinTextWidth(text, size, latinFontOf(font));
-  canvas.text(font, size, right - w, y, text);
+  canvas.text(font, size, right - canvas.measure(font, size, text), y, text);
 }
 
 function textCenter(
   canvas: Canvas,
-  font: "latin" | "latinBold",
+  font: FontRole,
   size: number,
   centerX: number,
   y: number,
   text: string,
 ) {
-  const w = latinTextWidth(text, size, latinFontOf(font));
+  const w = canvas.measure(font, size, text);
   canvas.text(font, size, centerX - w / 2, y, text);
 }
 
 /** 英文を指定幅で単語単位に折り返す */
-function wrapLatin(text: string, size: number, maxWidth: number): string[] {
+function wrapLatin(
+  canvas: Canvas,
+  text: string,
+  size: number,
+  maxWidth: number,
+): string[] {
   const lines: string[] = [];
   let current = "";
   for (const word of text.split(" ")) {
     const candidate = current ? `${current} ${word}` : word;
-    if (current && latinTextWidth(candidate, size) > maxWidth) {
+    if (current && canvas.measure("latin", size, candidate) > maxWidth) {
       lines.push(current);
       current = word;
     } else {
@@ -212,20 +193,25 @@ function wrapLatin(text: string, size: number, maxWidth: number): string[] {
 /** 行頭に来てはいけない文字（簡易な禁則処理） */
 const NO_LINE_START = new Set([..."、。，．」』）！？ー・"]);
 
-/** 日本語を 1 行の文字数で折り返す。行頭禁則の文字は前の行にぶら下げる */
-function wrapJapanese(text: string, charsPerLine: number): string[] {
-  const chars = [...text];
+/** 日本語を 1 文字ずつ指定幅で折り返す。行頭禁則の文字は前の行にぶら下げる */
+function wrapJapanese(
+  canvas: Canvas,
+  text: string,
+  size: number,
+  maxWidth: number,
+): string[] {
   const lines: string[] = [];
   let current = "";
-  let count = 0;
-  for (const ch of chars) {
-    if (count >= charsPerLine && !NO_LINE_START.has(ch)) {
+  let width = 0;
+  for (const ch of text) {
+    const w = canvas.measure("jaMincho", size, ch);
+    if (current && width + w > maxWidth && !NO_LINE_START.has(ch)) {
       lines.push(current);
       current = "";
-      count = 0;
+      width = 0;
     }
     current += ch;
-    count++;
+    width += w;
   }
   if (current) lines.push(current);
   return lines;
@@ -279,7 +265,8 @@ function drawEnglishPage(canvas: Canvas, page: number, random: () => number) {
   let y = headingY - 40;
   canvas.fillGray(0.15);
   while (y >= BODY_BOTTOM) {
-    for (const line of wrapLatin(loremParagraph(random), size, CONTENT_WIDTH)) {
+    const paragraph = loremParagraph(random);
+    for (const line of wrapLatin(canvas, paragraph, size, CONTENT_WIDTH)) {
       if (y < BODY_BOTTOM) break;
       canvas.text("latin", size, MARGIN_X, y, line);
       y -= leading;
@@ -303,11 +290,11 @@ function drawJapanesePage(canvas: Canvas, page: number, random: () => number) {
 
   const size = 10.5;
   const leading = 18;
-  const charsPerLine = Math.floor(CONTENT_WIDTH / size);
   let y = headingY - 40;
   canvas.fillGray(0.15);
   while (y >= BODY_BOTTOM) {
-    for (const line of wrapJapanese(japaneseParagraph(random), charsPerLine)) {
+    const paragraph = japaneseParagraph(random);
+    for (const line of wrapJapanese(canvas, paragraph, size, CONTENT_WIDTH)) {
       if (y < BODY_BOTTOM) break;
       canvas.text("jaMincho", size, MARGIN_X, y, line);
       y -= leading;
@@ -506,9 +493,14 @@ function pageStyleAt(style: SamplePdfStyle, page: number): PageStyle {
 }
 
 /** 1 ページ分のコンテンツストリーム。白紙は空文字列 */
-function renderPage(style: PageStyle, page: number, pageCount: number): string {
+function renderPage(
+  fonts: PdfFontSet,
+  style: PageStyle,
+  page: number,
+  pageCount: number,
+): string {
   if (style === "blank") return "";
-  const canvas = new Canvas();
+  const canvas = new Canvas(fonts);
 
   // ページ番号だけで決まる seed にして、同じ設定なら毎回同じ内容にする
   const random = createRandom(page * 7919 + 17);
@@ -538,101 +530,6 @@ function pdfDate(date: Date): string {
   return `D:${date.getUTCFullYear()}${p(date.getUTCMonth() + 1)}${p(date.getUTCDate())}${p(date.getUTCHours())}${p(date.getUTCMinutes())}${p(date.getUTCSeconds())}Z`;
 }
 
-/** PDF のオブジェクトを番号順に貯め、最後に xref 付きで書き出す */
-class PdfWriter {
-  private readonly bodies: (string | null)[] = [];
-
-  /** 番号だけ先に確保する（前方参照用） */
-  reserve(): number {
-    this.bodies.push(null);
-    return this.bodies.length;
-  }
-
-  set(id: number, body: string): void {
-    this.bodies[id - 1] = body;
-  }
-
-  add(body: string): number {
-    const id = this.reserve();
-    this.set(id, body);
-    return id;
-  }
-
-  addStream(content: string): number {
-    return this.add(
-      `<< /Length ${content.length} >>\nstream\n${content}\nendstream`,
-    );
-  }
-
-  build(rootId: number, infoId: number): Uint8Array {
-    // 2 行目のコメントに非 ASCII を入れ、転送時にバイナリとして扱わせる
-    const header = new Uint8Array([
-      ...utf8("%PDF-1.4\n"),
-      0x25,
-      0xe2,
-      0xe3,
-      0xcf,
-      0xd3,
-      0x0a,
-    ]);
-
-    // オブジェクト本体はすべて ASCII なので、文字数 = バイト数として位置を数える
-    const chunks: string[] = [];
-    const offsets: number[] = [];
-    let offset = header.byteLength;
-    this.bodies.forEach((body, i) => {
-      if (body === null) {
-        throw new Error(`PDF オブジェクト ${i + 1} が未設定です`);
-      }
-      const chunk = `${i + 1} 0 obj\n${body}\nendobj\n`;
-      offsets.push(offset);
-      chunks.push(chunk);
-      offset += chunk.length;
-    });
-
-    const size = this.bodies.length + 1;
-    const xref = [
-      "xref",
-      `0 ${size}`,
-      "0000000000 65535 f ",
-      ...offsets.map((o) => `${String(o).padStart(10, "0")} 00000 n `),
-      "trailer",
-      `<< /Size ${size} /Root ${rootId} 0 R /Info ${infoId} 0 R >>`,
-      "startxref",
-      String(offset),
-      "%%EOF",
-      "",
-    ].join("\n");
-
-    const body = chunks.join("") + xref;
-    if (/[^\n\x20-\x7e]/.test(body)) {
-      throw new Error("PDF 本体に印字可能な ASCII 以外の文字が混ざっています");
-    }
-    const bodyBytes = utf8(body);
-    const out = new Uint8Array(header.byteLength + bodyBytes.byteLength);
-    out.set(header, 0);
-    out.set(bodyBytes, header.byteLength);
-    return out;
-  }
-}
-
-function addJapaneseFont(
-  writer: PdfWriter,
-  baseFont: string,
-  descriptor: string,
-): number {
-  const descriptorId = writer.add(
-    `<< /Type /FontDescriptor /FontName /${baseFont} ${descriptor} /ItalicAngle 0 >>`,
-  );
-  // CID 1〜95 は欧文のプロポーショナル字形、231〜632 は半角字形。どちらも半角幅として扱う
-  const cidFontId = writer.add(
-    `<< /Type /Font /Subtype /CIDFontType0 /BaseFont /${baseFont} /CIDSystemInfo << /Registry (Adobe) /Ordering (Japan1) /Supplement 2 >> /FontDescriptor ${descriptorId} 0 R /DW 1000 /W [1 95 500 231 632 500] >>`,
-  );
-  return writer.add(
-    `<< /Type /Font /Subtype /Type0 /BaseFont /${baseFont} /Encoding /UniJIS-UCS2-H /DescendantFonts [${cidFontId} 0 R] >>`,
-  );
-}
-
 export function generateSamplePdf(options: SamplePdfOptions): Uint8Array {
   const { pageCount, style } = options;
   if (!Number.isInteger(pageCount) || pageCount <= 0) {
@@ -646,29 +543,20 @@ export function generateSamplePdf(options: SamplePdfOptions): Uint8Array {
     `<< /Title (chobitfile sample PDF) /Producer (chobitfile) /CreationDate (${pdfDate(options.creationDate ?? new Date())}) >>`,
   );
 
-  const fonts = [
-    `/${FONT.latin} ${writer.add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>")} 0 R`,
-    `/${FONT.latinBold} ${writer.add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>")} 0 R`,
-  ];
-  if (style === "japanese" || style === "mixed") {
-    const mincho = addJapaneseFont(
-      writer,
-      "HeiseiMin-W3",
-      "/Flags 6 /FontBBox [-123 -257 1001 910] /Ascent 723 /Descent -241 /CapHeight 709 /StemV 69",
-    );
-    const gothic = addJapaneseFont(
-      writer,
-      "HeiseiKakuGo-W5",
-      "/Flags 4 /FontBBox [-92 -250 1010 922] /Ascent 752 /Descent -221 /CapHeight 737 /StemV 114",
-    );
-    fonts.push(`/${FONT.jaMincho} ${mincho} 0 R`);
-    fonts.push(`/${FONT.jaGothic} ${gothic} 0 R`);
-  }
-  const resourcesId = writer.add(`<< /Font << ${fonts.join(" ")} >> >>`);
+  // 使った字形が決まるのは全ページを描いた後なので、リソースは番号だけ先に取る
+  const fonts: PdfFontSet = options.embedFont
+    ? new EmbeddedFontSet(options.embedFont)
+    : new StandardFontSet();
+  const resourcesId = writer.reserve();
 
   const pageIds: number[] = [];
   for (let page = 1; page <= pageCount; page++) {
-    const content = renderPage(pageStyleAt(style, page), page, pageCount);
+    const content = renderPage(
+      fonts,
+      pageStyleAt(style, page),
+      page,
+      pageCount,
+    );
     // 白紙ページは /Contents を持たせない（仕様上有効な空ページ）
     const contents =
       content === "" ? "" : ` /Contents ${writer.addStream(content)} 0 R`;
@@ -679,6 +567,11 @@ export function generateSamplePdf(options: SamplePdfOptions): Uint8Array {
     );
   }
 
+  const fontEntries = fonts.writeResources(writer);
+  writer.set(
+    resourcesId,
+    fontEntries ? `<< /Font << ${fontEntries} >> >>` : "<< >>",
+  );
   writer.set(catalogId, `<< /Type /Catalog /Pages ${pagesId} 0 R >>`);
   writer.set(
     pagesId,

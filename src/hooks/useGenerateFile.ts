@@ -36,6 +36,7 @@ export type BulkGenerateParams = {
 export type SamplePdfGenerateParams = {
   style: SamplePdfStyle;
   pageCount: number;
+  embedFont: boolean;
 };
 
 export function useGenerateFile() {
@@ -170,7 +171,12 @@ export function useGenerateFile() {
           mode: "sample",
           style: params.style,
           pageCount: params.pageCount,
-          filename: buildSamplePdfFilename(params.style, params.pageCount),
+          filename: buildSamplePdfFilename(
+            params.style,
+            params.pageCount,
+            params.embedFont,
+          ),
+          embedFont: params.embedFont,
         });
 
         if (!response.ok) {

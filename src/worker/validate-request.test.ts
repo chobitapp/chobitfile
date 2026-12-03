@@ -253,8 +253,11 @@ describe("parseSamplePdfGenerateRequest", () => {
     filename: "chobitfile-sample-japanese-12p.pdf",
   };
 
-  it("accepts a valid sample request", () => {
-    expect(parseSamplePdfGenerateRequest(validSample)).toEqual(validSample);
+  it("accepts a valid sample request and defaults embedFont to false", () => {
+    expect(parseSamplePdfGenerateRequest(validSample)).toEqual({
+      ...validSample,
+      embedFont: false,
+    });
     expect(parseWorkerRequest(validSample).mode).toBe("sample");
   });
 
@@ -268,6 +271,22 @@ describe("parseSamplePdfGenerateRequest", () => {
     expect(() =>
       parseSamplePdfGenerateRequest({ ...validSample, pageCount }),
     ).toThrow(/page count/);
+  });
+
+  it("accepts embedFont", () => {
+    expect(
+      parseSamplePdfGenerateRequest({
+        ...validSample,
+        filename: "chobitfile-sample-japanese-12p-embedded.pdf",
+        embedFont: true,
+      }).embedFont,
+    ).toBe(true);
+  });
+
+  it("rejects non-boolean embedFont", () => {
+    expect(() =>
+      parseSamplePdfGenerateRequest({ ...validSample, embedFont: "yes" }),
+    ).toThrow(/embedFont/);
   });
 
   it("rejects unexpected filename", () => {

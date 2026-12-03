@@ -107,6 +107,13 @@ export const DEFAULT_SAMPLE_PDF_STYLE: SamplePdfStyle = "english";
 export const DEFAULT_SAMPLE_PDF_PAGES = 10;
 export const SAMPLE_PDF_PAGES_MIN = 1;
 export const SAMPLE_PDF_PAGES_MAX = 1000;
+/** フォント埋め込みのデフォルト（オフ） */
+export const DEFAULT_SAMPLE_PDF_EMBED_FONT = false;
+/**
+ * 埋め込み用のフォント（public/fonts に置いた M PLUS 1p、SIL OFL 1.1）。
+ * 埋め込みを選んだときだけ Worker が読み込む
+ */
+export const SAMPLE_PDF_EMBED_FONT_URL = "/fonts/MPLUS1p-Regular.ttf";
 
 /** @deprecated 互換用。DEFAULT_GENERATOR_PARAMS を使う */
 export const DEFAULT_PARAMS = DEFAULT_GENERATOR_PARAMS;

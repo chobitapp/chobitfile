@@ -2,8 +2,10 @@ import {
   generateBulkZip,
   generateFile,
   generateSamplePdf,
+  parseTrueType,
+  type TrueTypeFont,
 } from "../generators";
-import { MIME_TYPES } from "../lib/types";
+import { MIME_TYPES, SAMPLE_PDF_EMBED_FONT_URL } from "../lib/types";
 import {
   type BulkGenerateRequest,
   type GenerateRequest,
@@ -78,10 +80,37 @@ async function handleBulk(
   };
 }
 
-function handleSamplePdf(request: SamplePdfGenerateRequest): GenerateSuccess {
+/** 埋め込み用フォントは一度読み込んだら Worker 内で使い回す */
+let embedFontPromise: Promise<TrueTypeFont> | null = null;
+
+function loadEmbedFont(): Promise<TrueTypeFont> {
+  embedFontPromise ??= (async () => {
+    const url = new URL(SAMPLE_PDF_EMBED_FONT_URL, self.location.href);
+    const response = await fetch(url);
+    if (!response.ok) {
+      throw new Error(`Failed to load font: ${response.status} ${url}`);
+    }
+    return parseTrueType(new Uint8Array(await response.arrayBuffer()));
+  })().catch((error: unknown) => {
+    // 失敗を覚えたままにせず、次の生成で読み込み直せるようにする
+    embedFontPromise = null;
+    throw error;
+  });
+  return embedFontPromise;
+}
+
+async function handleSamplePdf(
+  request: SamplePdfGenerateRequest,
+): Promise<GenerateSuccess> {
+  // 白紙は文字を描かないので、フォントを読み込まない
+  const embedFont =
+    request.embedFont === true && request.style !== "blank"
+      ? await loadEmbedFont()
+      : undefined;
   const bytes = generateSamplePdf({
     pageCount: request.pageCount,
     style: request.style,
+    embedFont,
   });
   return {
     ok: true,

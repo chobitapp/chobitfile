@@ -54,6 +54,8 @@ export type SamplePdfGenerateRequest = {
   style: SamplePdfStyle;
   pageCount: number;
   filename: string;
+  /** フォントを埋め込むか（省略時 false） */
+  embedFont?: boolean;
 };
 
 export type WorkerRequest =
@@ -257,7 +259,7 @@ export function parseSamplePdfGenerateRequest(
     throw new Error("Expected sample PDF generate request");
   }
 
-  const { style, pageCount, filename } = data;
+  const { style, pageCount, filename, embedFont } = data;
 
   if (
     typeof style !== "string" ||
@@ -281,11 +283,16 @@ export function parseSamplePdfGenerateRequest(
     throw new Error(`Invalid sample PDF filename: ${String(filename)}`);
   }
 
+  if (embedFont !== undefined && typeof embedFont !== "boolean") {
+    throw new Error(`Invalid sample PDF embedFont: ${String(embedFont)}`);
+  }
+
   return {
     mode: "sample",
     style: style as SamplePdfStyle,
     pageCount,
     filename,
+    embedFont: embedFont === true,
   };
 }
 

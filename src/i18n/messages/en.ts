@@ -63,8 +63,13 @@ export const en: Messages = {
       pageCountDescription: "Choose from 1 to 1,000 pages (A4 portrait)",
       pageCountUnits: "pages",
       style: "Content style",
+      embedFont: "Embed fonts",
+      embedFontDescription:
+        "Loads M PLUS 1p (about 1.7 MB) and embeds only the glyphs used. When off, no fonts are embedded and the viewer's fonts are used",
       preview: "Output",
       previewPages: "pages",
+      previewEmbedded: "fonts embedded",
+      previewNotEmbedded: "fonts not embedded",
     },
     styles: {
       english: {

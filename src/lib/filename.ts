@@ -54,14 +54,16 @@ export function isValidBulkZipFilename(filename: string): boolean {
 
 /** サンプル PDF のダウンロード名 */
 export const SAMPLE_PDF_FILENAME_PATTERN = new RegExp(
-  `^chobitfile-sample-(${SAMPLE_PDF_STYLES.join("|")})-(\\d+)p\\.pdf$`,
+  `^chobitfile-sample-(${SAMPLE_PDF_STYLES.join("|")})-(\\d+)p(-embedded)?\\.pdf$`,
 );
 
 export function buildSamplePdfFilename(
   style: SamplePdfStyle,
   pageCount: number,
+  embedFont = false,
 ): string {
-  return `chobitfile-sample-${style}-${pageCount}p.pdf`;
+  const suffix = embedFont ? "-embedded" : "";
+  return `chobitfile-sample-${style}-${pageCount}p${suffix}.pdf`;
 }
 
 export function isValidSamplePdfFilename(filename: string): boolean {
