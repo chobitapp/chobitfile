@@ -1,13 +1,18 @@
-import { generateBulkZip, generateFile } from "../generators";
+import {
+  generateBulkZip,
+  generateFile,
+  generateSamplePdf,
+} from "../generators";
 import { MIME_TYPES } from "../lib/types";
 import {
   type BulkGenerateRequest,
   type GenerateRequest,
   parseWorkerRequest,
+  type SamplePdfGenerateRequest,
 } from "./validate-request";
 
 export type { WorkerRequest } from "./validate-request";
-export type { BulkGenerateRequest, GenerateRequest };
+export type { BulkGenerateRequest, GenerateRequest, SamplePdfGenerateRequest };
 
 export type GenerateResponse =
   | {
@@ -20,6 +25,8 @@ export type GenerateResponse =
       ok: false;
       error: string;
     };
+
+type GenerateSuccess = Extract<GenerateResponse, { ok: true }>;
 
 const workerScope = self as unknown as {
   postMessage: (message: GenerateResponse, transfer?: Transferable[]) => void;
@@ -35,7 +42,7 @@ function toTransferableBuffer(bytes: Uint8Array): ArrayBuffer {
 
 async function handleSingle(
   request: GenerateRequest,
-): Promise<GenerateResponse> {
+): Promise<GenerateSuccess> {
   const { type, targetBytes, filename, imageLabel } = request;
   const bytes = await generateFile(type, targetBytes, { imageLabel });
   if (bytes.byteLength !== targetBytes) {
@@ -54,7 +61,7 @@ async function handleSingle(
 
 async function handleBulk(
   request: BulkGenerateRequest,
-): Promise<GenerateResponse> {
+): Promise<GenerateSuccess> {
   const bytes = await generateBulkZip({
     count: request.count,
     types: request.types,
@@ -71,14 +78,35 @@ async function handleBulk(
   };
 }
 
+function handleSamplePdf(request: SamplePdfGenerateRequest): GenerateSuccess {
+  const bytes = generateSamplePdf({
+    pageCount: request.pageCount,
+    style: request.style,
+  });
+  return {
+    ok: true,
+    buffer: toTransferableBuffer(bytes),
+    filename: request.filename,
+    mimeType: MIME_TYPES.pdf,
+  };
+}
+
+async function handleRequest(data: unknown): Promise<GenerateSuccess> {
+  const request = parseWorkerRequest(data);
+  switch (request.mode) {
+    case "bulk":
+      return handleBulk(request);
+    case "sample":
+      return handleSamplePdf(request);
+    default:
+      return handleSingle(request);
+  }
+}
+
 workerScope.onmessage = (event: MessageEvent<unknown>) => {
   void (async () => {
     try {
-      const request = parseWorkerRequest(event.data);
-      const response =
-        request.mode === "bulk"
-          ? await handleBulk(request)
-          : await handleSingle(request);
+      const response = await handleRequest(event.data);
       workerScope.postMessage(response, [response.buffer]);
     } catch (error) {
       const response: GenerateResponse = {

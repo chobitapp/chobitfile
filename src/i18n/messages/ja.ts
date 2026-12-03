@@ -1,3 +1,5 @@
+import type { SamplePdfStyle } from "../../lib/types";
+
 export const ja = {
   meta: {
     title:
@@ -9,6 +11,7 @@ export const ja = {
     label: "生成モード",
     size: "サイズ指定",
     bulk: "大量生成",
+    sample: "サンプル PDF",
   },
   form: {
     fileType: "ファイル形式",
@@ -54,6 +57,51 @@ export const ja = {
       generating: "生成中…",
     },
   },
+  sample: {
+    form: {
+      pageCount: "ページ数",
+      pageCountDescription: "1〜1,000 ページまで指定できます（A4 縦）",
+      pageCountUnits: "ページ",
+      style: "内容のスタイル",
+      preview: "生成内容",
+      previewPages: "ページ",
+    },
+    styles: {
+      english: {
+        label: "英文テキスト",
+        description: "見出しと Lorem ipsum の段落",
+      },
+      japanese: {
+        label: "日本語テキスト",
+        description: "見出しと日本語のダミー文章",
+      },
+      table: {
+        label: "表",
+        description: "商品一覧のような行と列の表",
+      },
+      shapes: {
+        label: "図形",
+        description: "色付きの四角形・円・三角形・線",
+      },
+      numbers: {
+        label: "ページ番号",
+        description: "ページ番号を大きく表示",
+      },
+      blank: {
+        label: "白紙",
+        description: "何も描かれていないページ",
+      },
+      mixed: {
+        label: "ミックス",
+        description:
+          "ページごとに英文・日本語・表・図形・ページ番号を順に切り替え",
+      },
+    },
+    actions: {
+      generate: "PDF を生成してダウンロード",
+      generating: "生成中…",
+    },
+  },
   sections: {
     image: "画像",
     document: "ドキュメント",
@@ -89,6 +137,7 @@ export type Messages = {
     label: string;
     size: string;
     bulk: string;
+    sample: string;
   };
   form: {
     fileType: string;
@@ -126,6 +175,27 @@ export type Messages = {
       previewNameRandomJa: string;
       typesRequired: string;
     };
+    actions: {
+      generate: string;
+      generating: string;
+    };
+  };
+  sample: {
+    form: {
+      pageCount: string;
+      pageCountDescription: string;
+      pageCountUnits: string;
+      style: string;
+      preview: string;
+      previewPages: string;
+    };
+    styles: Record<
+      SamplePdfStyle,
+      {
+        label: string;
+        description: string;
+      }
+    >;
     actions: {
       generate: string;
       generating: string;

@@ -5,6 +5,10 @@ import {
   BULK_COUNT_MIN,
   FILE_TYPES,
   type FileType,
+  SAMPLE_PDF_PAGES_MAX,
+  SAMPLE_PDF_PAGES_MIN,
+  SAMPLE_PDF_STYLES,
+  type SamplePdfStyle,
   SIZE_MB_OPTIONS,
   type SizeMb,
 } from "./types";
@@ -45,5 +49,28 @@ export function isValidBulkZipFilename(filename: string): boolean {
     Number.isInteger(count) &&
     count >= BULK_COUNT_MIN &&
     count <= BULK_COUNT_MAX
+  );
+}
+
+/** サンプル PDF のダウンロード名 */
+export const SAMPLE_PDF_FILENAME_PATTERN = new RegExp(
+  `^chobitfile-sample-(${SAMPLE_PDF_STYLES.join("|")})-(\\d+)p\\.pdf$`,
+);
+
+export function buildSamplePdfFilename(
+  style: SamplePdfStyle,
+  pageCount: number,
+): string {
+  return `chobitfile-sample-${style}-${pageCount}p.pdf`;
+}
+
+export function isValidSamplePdfFilename(filename: string): boolean {
+  const match = SAMPLE_PDF_FILENAME_PATTERN.exec(filename);
+  if (!match) return false;
+  const pages = Number(match[2]);
+  return (
+    Number.isInteger(pages) &&
+    pages >= SAMPLE_PDF_PAGES_MIN &&
+    pages <= SAMPLE_PDF_PAGES_MAX
   );
 }

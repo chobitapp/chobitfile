@@ -3,6 +3,7 @@ import { MAX_TARGET_BYTES } from "../lib/sizes";
 import {
   parseBulkGenerateRequest,
   parseGenerateRequest,
+  parseSamplePdfGenerateRequest,
   parseWorkerRequest,
 } from "./validate-request";
 
@@ -241,5 +242,44 @@ describe("parseWorkerRequest", () => {
       }).mode,
     ).toBe("bulk");
     expect(parseWorkerRequest(validBase).mode).toBe("single");
+  });
+});
+
+describe("parseSamplePdfGenerateRequest", () => {
+  const validSample = {
+    mode: "sample",
+    style: "japanese",
+    pageCount: 12,
+    filename: "chobitfile-sample-japanese-12p.pdf",
+  };
+
+  it("accepts a valid sample request", () => {
+    expect(parseSamplePdfGenerateRequest(validSample)).toEqual(validSample);
+    expect(parseWorkerRequest(validSample).mode).toBe("sample");
+  });
+
+  it("rejects invalid style", () => {
+    expect(() =>
+      parseSamplePdfGenerateRequest({ ...validSample, style: "comic" }),
+    ).toThrow(/style/);
+  });
+
+  it.each([0, 1001, 2.5, "10"])("rejects invalid pageCount %s", (pageCount) => {
+    expect(() =>
+      parseSamplePdfGenerateRequest({ ...validSample, pageCount }),
+    ).toThrow(/page count/);
+  });
+
+  it("rejects unexpected filename", () => {
+    expect(() =>
+      parseSamplePdfGenerateRequest({
+        ...validSample,
+        filename: "../evil.pdf",
+      }),
+    ).toThrow(/filename/);
+  });
+
+  it("is not accepted as a single request", () => {
+    expect(() => parseGenerateRequest(validSample)).toThrow(/single/);
   });
 });

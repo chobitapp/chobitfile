@@ -44,6 +44,7 @@ export {
   renderLabeledPng,
 } from "./png";
 export { generatePptx } from "./pptx";
+export { generateSamplePdf, type SamplePdfOptions } from "./sample-pdf";
 export { generateTxt } from "./txt";
 export { generateXlsx } from "./xlsx";
 export { buildStoreZip, type ZipEntry } from "./zip";

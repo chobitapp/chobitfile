@@ -22,7 +22,11 @@ import { useGenerateFile } from "./hooks/useGenerateFile";
 import { useQueryParams } from "./hooks/useQueryParams";
 import { formatBytes, LocaleProvider, sizeOptionLabel, useT } from "./i18n";
 import type { Locale } from "./i18n/locales";
-import { buildBulkZipFilename, buildFilename } from "./lib/filename";
+import {
+  buildBulkZipFilename,
+  buildFilename,
+  buildSamplePdfFilename,
+} from "./lib/filename";
 import { toGeneratorParams } from "./lib/query";
 import { targetBytesFor } from "./lib/sizes";
 import {
@@ -36,10 +40,16 @@ import {
   DEFAULT_BULK_NAME_LOCALE,
   DEFAULT_BULK_NAME_MODE,
   DEFAULT_BULK_TYPES,
+  DEFAULT_SAMPLE_PDF_PAGES,
+  DEFAULT_SAMPLE_PDF_STYLE,
   FILE_TYPE_LABELS,
   FILE_TYPES,
   type FileType,
   type GenerateMode,
+  SAMPLE_PDF_PAGES_MAX,
+  SAMPLE_PDF_PAGES_MIN,
+  SAMPLE_PDF_STYLES,
+  type SamplePdfStyle,
   SIZE_MB_OPTIONS,
   type SizeMb,
 } from "./lib/types";
@@ -64,8 +74,14 @@ export function App() {
 function AppInner() {
   const [params, setParams] = useQueryParams();
   const t = useT();
-  const { generate, generateBulk, isGenerating, error, clearError } =
-    useGenerateFile();
+  const {
+    generate,
+    generateBulk,
+    generateSamplePdf,
+    isGenerating,
+    error,
+    clearError,
+  } = useGenerateFile();
 
   const [bulkCount, setBulkCount] = useState(DEFAULT_BULK_COUNT);
   const [bulkTypes, setBulkTypes] = useState<string[]>(() => [
@@ -79,6 +95,13 @@ function AppInner() {
   );
   const [bulkNameLocale, setBulkNameLocale] = useState<BulkNameLocale>(
     DEFAULT_BULK_NAME_LOCALE,
+  );
+
+  const [samplePageCount, setSamplePageCount] = useState(
+    DEFAULT_SAMPLE_PDF_PAGES,
+  );
+  const [sampleStyle, setSampleStyle] = useState<SamplePdfStyle>(
+    DEFAULT_SAMPLE_PDF_STYLE,
   );
 
   const target = targetBytesFor(params.sizeMb, params.boundary);
@@ -123,6 +146,20 @@ function AppInner() {
       },
     ],
     [t],
+  );
+
+  const sampleStyleOptions = useMemo(
+    () =>
+      SAMPLE_PDF_STYLES.map((style) => ({
+        value: style,
+        label: t.sample.styles[style].label,
+        description: t.sample.styles[style].description,
+      })),
+    [t],
+  );
+  const samplePdfFilename = buildSamplePdfFilename(
+    sampleStyle,
+    samplePageCount,
   );
 
   const sizeOptions = useMemo(
@@ -197,6 +234,7 @@ npm i -g chobitfile`;
             >
               <SegmentedControlItem value="size" label={t.mode.size} />
               <SegmentedControlItem value="bulk" label={t.mode.bulk} />
+              <SegmentedControlItem value="sample" label={t.mode.sample} />
             </SegmentedControl>
 
             {isSizeMode ? (
@@ -285,7 +323,7 @@ npm i -g chobitfile`;
                   }}
                 />
               </>
-            ) : (
+            ) : params.mode === "bulk" ? (
               <>
                 <FormLayout direction="vertical">
                   <NumberInput
@@ -407,6 +445,73 @@ npm i -g chobitfile`;
                       directories: bulkDirectories,
                       nameMode: bulkNameMode,
                       nameLocale: bulkNameLocale,
+                    });
+                  }}
+                />
+              </>
+            ) : (
+              <>
+                <FormLayout direction="vertical">
+                  <NumberInput
+                    label={t.sample.form.pageCount}
+                    description={t.sample.form.pageCountDescription}
+                    value={samplePageCount}
+                    onChange={setSamplePageCount}
+                    min={SAMPLE_PDF_PAGES_MIN}
+                    max={SAMPLE_PDF_PAGES_MAX}
+                    step={1}
+                    isIntegerOnly
+                    units={t.sample.form.pageCountUnits}
+                    isDisabled={isGenerating}
+                  />
+
+                  <Selector
+                    label={t.sample.form.style}
+                    value={sampleStyle}
+                    onChange={(value) =>
+                      setSampleStyle(value as SamplePdfStyle)
+                    }
+                    options={sampleStyleOptions}
+                    description={t.sample.styles[sampleStyle].description}
+                    isDisabled={isGenerating}
+                  />
+                </FormLayout>
+
+                <VStack gap={1}>
+                  <Text type="label" display="block">
+                    {t.sample.form.preview}
+                  </Text>
+                  <Text type="supporting" display="block" hasTabularNumbers>
+                    {samplePdfFilename} /{" "}
+                    {samplePageCount.toLocaleString(params.lang)}{" "}
+                    {t.sample.form.previewPages} /{" "}
+                    {t.sample.styles[sampleStyle].label}
+                  </Text>
+                </VStack>
+
+                {error ? (
+                  <Banner
+                    status="error"
+                    title={t.errors.generateFailed}
+                    description={error}
+                    isDismissable
+                    onDismiss={clearError}
+                  />
+                ) : null}
+
+                <Button
+                  label={
+                    isGenerating
+                      ? t.sample.actions.generating
+                      : t.sample.actions.generate
+                  }
+                  variant="primary"
+                  isLoading={isGenerating}
+                  isDisabled={isGenerating}
+                  onClick={() => {
+                    void generateSamplePdf({
+                      style: sampleStyle,
+                      pageCount: samplePageCount,
                     });
                   }}
                 />

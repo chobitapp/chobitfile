@@ -1,6 +1,10 @@
 import type { ImageLabel } from "../generators";
 import { isLocale, type Locale } from "../i18n/locales";
-import { isValidBulkZipFilename, isValidFilename } from "../lib/filename";
+import {
+  isValidBulkZipFilename,
+  isValidFilename,
+  isValidSamplePdfFilename,
+} from "../lib/filename";
 import { MAX_TARGET_BYTES } from "../lib/sizes";
 import {
   BOUNDARY_MODES,
@@ -15,6 +19,10 @@ import {
   DEFAULT_BULK_NAME_MODE,
   FILE_TYPES,
   type FileType,
+  SAMPLE_PDF_PAGES_MAX,
+  SAMPLE_PDF_PAGES_MIN,
+  SAMPLE_PDF_STYLES,
+  type SamplePdfStyle,
   SIZE_MB_OPTIONS,
   type SizeMb,
 } from "../lib/types";
@@ -41,7 +49,17 @@ export type BulkGenerateRequest = {
   nameLocale?: BulkNameLocale;
 };
 
-export type WorkerRequest = GenerateRequest | BulkGenerateRequest;
+export type SamplePdfGenerateRequest = {
+  mode: "sample";
+  style: SamplePdfStyle;
+  pageCount: number;
+  filename: string;
+};
+
+export type WorkerRequest =
+  | GenerateRequest
+  | BulkGenerateRequest
+  | SamplePdfGenerateRequest;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -126,7 +144,7 @@ export function parseGenerateRequest(data: unknown): GenerateRequest {
     throw new Error("Request must be an object");
   }
 
-  if (data.mode === "bulk") {
+  if (data.mode === "bulk" || data.mode === "sample") {
     throw new Error("Expected single generate request");
   }
 
@@ -229,13 +247,58 @@ export function parseBulkGenerateRequest(data: unknown): BulkGenerateRequest {
   };
 }
 
-/** Single / bulk を判別して検証する */
+export function parseSamplePdfGenerateRequest(
+  data: unknown,
+): SamplePdfGenerateRequest {
+  if (!isRecord(data)) {
+    throw new Error("Request must be an object");
+  }
+  if (data.mode !== "sample") {
+    throw new Error("Expected sample PDF generate request");
+  }
+
+  const { style, pageCount, filename } = data;
+
+  if (
+    typeof style !== "string" ||
+    !(SAMPLE_PDF_STYLES as readonly string[]).includes(style)
+  ) {
+    throw new Error(`Invalid sample PDF style: ${String(style)}`);
+  }
+
+  if (
+    typeof pageCount !== "number" ||
+    !Number.isInteger(pageCount) ||
+    pageCount < SAMPLE_PDF_PAGES_MIN ||
+    pageCount > SAMPLE_PDF_PAGES_MAX
+  ) {
+    throw new Error(
+      `Invalid sample PDF page count: ${String(pageCount)} (integer ${SAMPLE_PDF_PAGES_MIN}..${SAMPLE_PDF_PAGES_MAX})`,
+    );
+  }
+
+  if (typeof filename !== "string" || !isValidSamplePdfFilename(filename)) {
+    throw new Error(`Invalid sample PDF filename: ${String(filename)}`);
+  }
+
+  return {
+    mode: "sample",
+    style: style as SamplePdfStyle,
+    pageCount,
+    filename,
+  };
+}
+
+/** Single / bulk / sample を判別して検証する */
 export function parseWorkerRequest(data: unknown): WorkerRequest {
   if (!isRecord(data)) {
     throw new Error("Request must be an object");
   }
   if (data.mode === "bulk") {
     return parseBulkGenerateRequest(data);
+  }
+  if (data.mode === "sample") {
+    return parseSamplePdfGenerateRequest(data);
   }
   return parseGenerateRequest(data);
 }

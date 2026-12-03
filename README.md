@@ -8,6 +8,10 @@ Max size: 100 MB
 - Web: https://chobitfile.nanabit.dev
 - CLI: `chobitfile`
 
+The web app can also generate sample PDFs: choose the number of pages (1–1,000)
+and a content style (English text, Japanese text, table, shapes, page numbers,
+blank, or mixed). Everything runs in the browser.
+
 ## CLI
 
 ```bash

@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   buildBulkZipFilename,
   buildFilename,
+  buildSamplePdfFilename,
   isValidBulkZipFilename,
   isValidFilename,
+  isValidSamplePdfFilename,
 } from "./filename";
 
 describe("filename", () => {
@@ -38,5 +40,23 @@ describe("filename", () => {
     expect(isValidBulkZipFilename("chobitfile-bulk-0.zip")).toBe(false);
     expect(isValidBulkZipFilename("chobitfile-bulk-10001.zip")).toBe(false);
     expect(isValidBulkZipFilename("chobitfile-10mb-exact.png")).toBe(false);
+  });
+
+  it("サンプル PDF 名を組み立て・検証する", () => {
+    expect(buildSamplePdfFilename("english", 10)).toBe(
+      "chobitfile-sample-english-10p.pdf",
+    );
+    expect(isValidSamplePdfFilename("chobitfile-sample-mixed-1000p.pdf")).toBe(
+      true,
+    );
+    expect(isValidSamplePdfFilename("chobitfile-sample-mixed-0p.pdf")).toBe(
+      false,
+    );
+    expect(isValidSamplePdfFilename("chobitfile-sample-mixed-1001p.pdf")).toBe(
+      false,
+    );
+    expect(isValidSamplePdfFilename("chobitfile-sample-comic-5p.pdf")).toBe(
+      false,
+    );
   });
 });

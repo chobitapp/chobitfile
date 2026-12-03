@@ -11,6 +11,7 @@ export const en: Messages = {
     label: "Generation mode",
     size: "By size",
     bulk: "Bulk",
+    sample: "Sample PDF",
   },
   form: {
     fileType: "File type",
@@ -53,6 +54,51 @@ export const en: Messages = {
     },
     actions: {
       generate: "Generate ZIP and download",
+      generating: "Generating…",
+    },
+  },
+  sample: {
+    form: {
+      pageCount: "Number of pages",
+      pageCountDescription: "Choose from 1 to 1,000 pages (A4 portrait)",
+      pageCountUnits: "pages",
+      style: "Content style",
+      preview: "Output",
+      previewPages: "pages",
+    },
+    styles: {
+      english: {
+        label: "English text",
+        description: "Headings and Lorem ipsum paragraphs",
+      },
+      japanese: {
+        label: "Japanese text",
+        description: "Headings and Japanese placeholder text",
+      },
+      table: {
+        label: "Table",
+        description: "A product-list style table of rows and columns",
+      },
+      shapes: {
+        label: "Shapes",
+        description: "Colored rectangles, circles, triangles, and lines",
+      },
+      numbers: {
+        label: "Page numbers",
+        description: "A large page number on each page",
+      },
+      blank: {
+        label: "Blank",
+        description: "Empty pages",
+      },
+      mixed: {
+        label: "Mixed",
+        description:
+          "Cycles through English, Japanese, table, shapes, and page numbers",
+      },
+    },
+    actions: {
+      generate: "Generate PDF and download",
       generating: "Generating…",
     },
   },
