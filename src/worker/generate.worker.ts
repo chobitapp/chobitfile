@@ -1,13 +1,20 @@
-import { generateBulkZip, generateFile } from "../generators";
-import { MIME_TYPES } from "../lib/types";
+import {
+  generateBulkZip,
+  generateFile,
+  generateSamplePdf,
+  parseTrueType,
+  type TrueTypeFont,
+} from "../generators";
+import { MIME_TYPES, SAMPLE_PDF_EMBED_FONT_URL } from "../lib/types";
 import {
   type BulkGenerateRequest,
   type GenerateRequest,
   parseWorkerRequest,
+  type SamplePdfGenerateRequest,
 } from "./validate-request";
 
 export type { WorkerRequest } from "./validate-request";
-export type { BulkGenerateRequest, GenerateRequest };
+export type { BulkGenerateRequest, GenerateRequest, SamplePdfGenerateRequest };
 
 export type GenerateResponse =
   | {
@@ -20,6 +27,8 @@ export type GenerateResponse =
       ok: false;
       error: string;
     };
+
+type GenerateSuccess = Extract<GenerateResponse, { ok: true }>;
 
 const workerScope = self as unknown as {
   postMessage: (message: GenerateResponse, transfer?: Transferable[]) => void;
@@ -35,7 +44,7 @@ function toTransferableBuffer(bytes: Uint8Array): ArrayBuffer {
 
 async function handleSingle(
   request: GenerateRequest,
-): Promise<GenerateResponse> {
+): Promise<GenerateSuccess> {
   const { type, targetBytes, filename, imageLabel } = request;
   const bytes = await generateFile(type, targetBytes, { imageLabel });
   if (bytes.byteLength !== targetBytes) {
@@ -54,7 +63,7 @@ async function handleSingle(
 
 async function handleBulk(
   request: BulkGenerateRequest,
-): Promise<GenerateResponse> {
+): Promise<GenerateSuccess> {
   const bytes = await generateBulkZip({
     count: request.count,
     types: request.types,
@@ -71,14 +80,70 @@ async function handleBulk(
   };
 }
 
+/** 埋め込み用フォントは一度読み込んだら Worker 内で使い回す */
+let embedFontPromise: Promise<TrueTypeFont> | null = null;
+
+function loadEmbedFont(): Promise<TrueTypeFont> {
+  embedFontPromise ??= (async () => {
+    const url = new URL(SAMPLE_PDF_EMBED_FONT_URL, self.location.href);
+    const response = await fetch(url);
+    if (!response.ok) {
+      throw new Error(`Failed to load font: ${response.status} ${url}`);
+    }
+    return parseTrueType(new Uint8Array(await response.arrayBuffer()));
+  })().catch((error: unknown) => {
+    // 失敗を覚えたままにせず、次の生成で読み込み直せるようにする
+    embedFontPromise = null;
+    throw error;
+  });
+  return embedFontPromise;
+}
+
+async function handleSamplePdf(
+  request: SamplePdfGenerateRequest,
+): Promise<GenerateSuccess> {
+  // 白紙は文字を描かないので、フォントを読み込まない
+  const embedFont =
+    request.embedFont === true && request.style !== "blank"
+      ? await loadEmbedFont()
+      : undefined;
+  const encryption = request.encryption ?? "none";
+  const bytes = await generateSamplePdf({
+    pageCount: request.pageCount,
+    style: request.style,
+    embedFont,
+    encryption:
+      encryption === "none"
+        ? undefined
+        : {
+            userPassword:
+              encryption === "password" ? (request.password ?? "") : "",
+          },
+  });
+  return {
+    ok: true,
+    buffer: toTransferableBuffer(bytes),
+    filename: request.filename,
+    mimeType: MIME_TYPES.pdf,
+  };
+}
+
+async function handleRequest(data: unknown): Promise<GenerateSuccess> {
+  const request = parseWorkerRequest(data);
+  switch (request.mode) {
+    case "bulk":
+      return handleBulk(request);
+    case "sample":
+      return handleSamplePdf(request);
+    default:
+      return handleSingle(request);
+  }
+}
+
 workerScope.onmessage = (event: MessageEvent<unknown>) => {
   void (async () => {
     try {
-      const request = parseWorkerRequest(event.data);
-      const response =
-        request.mode === "bulk"
-          ? await handleBulk(request)
-          : await handleSingle(request);
+      const response = await handleRequest(event.data);
       workerScope.postMessage(response, [response.buffer]);
     } catch (error) {
       const response: GenerateResponse = {

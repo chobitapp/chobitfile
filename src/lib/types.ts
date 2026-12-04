@@ -19,7 +19,7 @@ export type SizeMb = (typeof SIZE_MB_OPTIONS)[number];
 export const BOUNDARY_MODES = ["exact", "under", "over"] as const;
 export type BoundaryMode = (typeof BOUNDARY_MODES)[number];
 
-export const GENERATE_MODES = ["size", "bulk"] as const;
+export const GENERATE_MODES = ["size", "bulk", "sample"] as const;
 export type GenerateMode = (typeof GENERATE_MODES)[number];
 
 export { LOCALES, type Locale };
@@ -86,6 +86,49 @@ export const BULK_COUNT_MIN = 1;
 export const BULK_COUNT_MAX = 10_000;
 /** ディレクトリ配置時の最大階層（ルート直下を 0 とする） */
 export const BULK_DIR_MAX_DEPTH = 2;
+
+/**
+ * サンプル PDF の内容スタイル。
+ * mixed はページごとに english → japanese → table → shapes → numbers を順に切り替える
+ */
+export const SAMPLE_PDF_STYLES = [
+  "english",
+  "japanese",
+  "table",
+  "shapes",
+  "numbers",
+  "blank",
+  "mixed",
+] as const;
+export type SamplePdfStyle = (typeof SAMPLE_PDF_STYLES)[number];
+
+/** サンプル PDF UI 用デフォルト（URL 同期対象外・ローカル state） */
+export const DEFAULT_SAMPLE_PDF_STYLE: SamplePdfStyle = "english";
+export const DEFAULT_SAMPLE_PDF_PAGES = 10;
+export const SAMPLE_PDF_PAGES_MIN = 1;
+export const SAMPLE_PDF_PAGES_MAX = 1000;
+/** フォント埋め込みのデフォルト（オフ） */
+export const DEFAULT_SAMPLE_PDF_EMBED_FONT = false;
+/**
+ * 埋め込み用のフォント（public/fonts に置いた M PLUS 1p、SIL OFL 1.1）。
+ * 埋め込みを選んだときだけ Worker が読み込む
+ */
+export const SAMPLE_PDF_EMBED_FONT_URL = "/fonts/MPLUS1p-Regular.ttf";
+
+/**
+ * サンプル PDF の暗号化。
+ * no-password は暗号化するが開くのにパスワードが要らない（ユーザーパスワードが空）。
+ * password は開くときにパスワードを求める
+ */
+export const SAMPLE_PDF_ENCRYPTIONS = [
+  "none",
+  "no-password",
+  "password",
+] as const;
+export type SamplePdfEncryption = (typeof SAMPLE_PDF_ENCRYPTIONS)[number];
+export const DEFAULT_SAMPLE_PDF_ENCRYPTION: SamplePdfEncryption = "none";
+export const DEFAULT_SAMPLE_PDF_PASSWORD = "chobitfile";
+export const SAMPLE_PDF_PASSWORD_MAX_LENGTH = 32;
 
 /** @deprecated 互換用。DEFAULT_GENERATOR_PARAMS を使う */
 export const DEFAULT_PARAMS = DEFAULT_GENERATOR_PARAMS;

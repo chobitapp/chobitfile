@@ -2,18 +2,25 @@ import { useCallback, useRef, useState } from "react";
 import { imageLabelFromParams } from "../generators";
 import type { Locale } from "../i18n/locales";
 import { downloadBlob } from "../lib/download";
-import { buildBulkZipFilename, buildFilename } from "../lib/filename";
+import {
+  buildBulkZipFilename,
+  buildFilename,
+  buildSamplePdfFilename,
+} from "../lib/filename";
 import { targetBytesFor } from "../lib/sizes";
 import type {
   BulkNameLocale,
   BulkNameMode,
   FileType,
   GeneratorParams,
+  SamplePdfEncryption,
+  SamplePdfStyle,
 } from "../lib/types";
 import type {
   BulkGenerateRequest,
   GenerateRequest,
   GenerateResponse,
+  WorkerRequest,
 } from "../worker/generate.worker";
 
 type Status = "idle" | "generating" | "error";
@@ -25,6 +32,15 @@ export type BulkGenerateParams = {
   directories?: boolean;
   nameMode?: BulkNameMode;
   nameLocale?: BulkNameLocale;
+};
+
+export type SamplePdfGenerateParams = {
+  style: SamplePdfStyle;
+  pageCount: number;
+  embedFont: boolean;
+  encryption: SamplePdfEncryption;
+  /** encryption が password のときだけ使う */
+  password: string;
 };
 
 export function useGenerateFile() {
@@ -43,7 +59,7 @@ export function useGenerateFile() {
   }, []);
 
   const postToWorker = useCallback(
-    async (request: GenerateRequest | BulkGenerateRequest) => {
+    async (request: WorkerRequest) => {
       const worker = ensureWorker();
       return new Promise<GenerateResponse>((resolve, reject) => {
         const onMessage = (event: MessageEvent<GenerateResponse>) => {
@@ -149,12 +165,52 @@ export function useGenerateFile() {
     [postToWorker],
   );
 
+  const generateSamplePdf = useCallback(
+    async (params: SamplePdfGenerateParams) => {
+      setStatus("generating");
+      setError(null);
+
+      try {
+        const response = await postToWorker({
+          mode: "sample",
+          style: params.style,
+          pageCount: params.pageCount,
+          filename: buildSamplePdfFilename(
+            params.style,
+            params.pageCount,
+            params.embedFont,
+            params.encryption,
+          ),
+          embedFont: params.embedFont,
+          encryption: params.encryption,
+          ...(params.encryption === "password"
+            ? { password: params.password }
+            : {}),
+        });
+
+        if (!response.ok) {
+          throw new Error(response.error);
+        }
+
+        const blob = new Blob([response.buffer], { type: response.mimeType });
+        downloadBlob(blob, response.filename);
+        setStatus("idle");
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        setError(message);
+        setStatus("error");
+      }
+    },
+    [postToWorker],
+  );
+
   return {
     status,
     error,
     isGenerating: status === "generating",
     generate,
     generateBulk,
+    generateSamplePdf,
     clearError: () => {
       setError(null);
       setStatus("idle");

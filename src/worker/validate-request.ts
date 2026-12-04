@@ -1,6 +1,11 @@
 import type { ImageLabel } from "../generators";
 import { isLocale, type Locale } from "../i18n/locales";
-import { isValidBulkZipFilename, isValidFilename } from "../lib/filename";
+import {
+  isValidBulkZipFilename,
+  isValidFilename,
+  isValidSamplePdfFilename,
+} from "../lib/filename";
+import { isValidSamplePdfPassword } from "../lib/password";
 import { MAX_TARGET_BYTES } from "../lib/sizes";
 import {
   BOUNDARY_MODES,
@@ -15,6 +20,12 @@ import {
   DEFAULT_BULK_NAME_MODE,
   FILE_TYPES,
   type FileType,
+  SAMPLE_PDF_ENCRYPTIONS,
+  SAMPLE_PDF_PAGES_MAX,
+  SAMPLE_PDF_PAGES_MIN,
+  SAMPLE_PDF_STYLES,
+  type SamplePdfEncryption,
+  type SamplePdfStyle,
   SIZE_MB_OPTIONS,
   type SizeMb,
 } from "../lib/types";
@@ -41,7 +52,23 @@ export type BulkGenerateRequest = {
   nameLocale?: BulkNameLocale;
 };
 
-export type WorkerRequest = GenerateRequest | BulkGenerateRequest;
+export type SamplePdfGenerateRequest = {
+  mode: "sample";
+  style: SamplePdfStyle;
+  pageCount: number;
+  filename: string;
+  /** フォントを埋め込むか（省略時 false） */
+  embedFont?: boolean;
+  /** 暗号化の種類（省略時 none） */
+  encryption?: SamplePdfEncryption;
+  /** 開くときのパスワード。encryption が password のときだけ必須で、それ以外では渡さない */
+  password?: string;
+};
+
+export type WorkerRequest =
+  | GenerateRequest
+  | BulkGenerateRequest
+  | SamplePdfGenerateRequest;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -126,7 +153,7 @@ export function parseGenerateRequest(data: unknown): GenerateRequest {
     throw new Error("Request must be an object");
   }
 
-  if (data.mode === "bulk") {
+  if (data.mode === "bulk" || data.mode === "sample") {
     throw new Error("Expected single generate request");
   }
 
@@ -229,13 +256,84 @@ export function parseBulkGenerateRequest(data: unknown): BulkGenerateRequest {
   };
 }
 
-/** Single / bulk を判別して検証する */
+export function parseSamplePdfGenerateRequest(
+  data: unknown,
+): SamplePdfGenerateRequest {
+  if (!isRecord(data)) {
+    throw new Error("Request must be an object");
+  }
+  if (data.mode !== "sample") {
+    throw new Error("Expected sample PDF generate request");
+  }
+
+  const { style, pageCount, filename, embedFont, encryption, password } = data;
+
+  if (
+    typeof style !== "string" ||
+    !(SAMPLE_PDF_STYLES as readonly string[]).includes(style)
+  ) {
+    throw new Error(`Invalid sample PDF style: ${String(style)}`);
+  }
+
+  if (
+    typeof pageCount !== "number" ||
+    !Number.isInteger(pageCount) ||
+    pageCount < SAMPLE_PDF_PAGES_MIN ||
+    pageCount > SAMPLE_PDF_PAGES_MAX
+  ) {
+    throw new Error(
+      `Invalid sample PDF page count: ${String(pageCount)} (integer ${SAMPLE_PDF_PAGES_MIN}..${SAMPLE_PDF_PAGES_MAX})`,
+    );
+  }
+
+  if (typeof filename !== "string" || !isValidSamplePdfFilename(filename)) {
+    throw new Error(`Invalid sample PDF filename: ${String(filename)}`);
+  }
+
+  if (embedFont !== undefined && typeof embedFont !== "boolean") {
+    throw new Error(`Invalid sample PDF embedFont: ${String(embedFont)}`);
+  }
+
+  let resolvedEncryption: SamplePdfEncryption = "none";
+  if (encryption !== undefined) {
+    if (
+      typeof encryption !== "string" ||
+      !(SAMPLE_PDF_ENCRYPTIONS as readonly string[]).includes(encryption)
+    ) {
+      throw new Error(`Invalid sample PDF encryption: ${String(encryption)}`);
+    }
+    resolvedEncryption = encryption as SamplePdfEncryption;
+  }
+
+  if (resolvedEncryption === "password") {
+    if (typeof password !== "string" || !isValidSamplePdfPassword(password)) {
+      throw new Error("Invalid sample PDF password");
+    }
+  } else if (password !== undefined) {
+    throw new Error("Sample PDF password is only allowed with encryption");
+  }
+
+  return {
+    mode: "sample",
+    style: style as SamplePdfStyle,
+    pageCount,
+    filename,
+    embedFont: embedFont === true,
+    encryption: resolvedEncryption,
+    ...(resolvedEncryption === "password" ? { password } : {}),
+  };
+}
+
+/** Single / bulk / sample を判別して検証する */
 export function parseWorkerRequest(data: unknown): WorkerRequest {
   if (!isRecord(data)) {
     throw new Error("Request must be an object");
   }
   if (data.mode === "bulk") {
     return parseBulkGenerateRequest(data);
+  }
+  if (data.mode === "sample") {
+    return parseSamplePdfGenerateRequest(data);
   }
   return parseGenerateRequest(data);
 }

@@ -11,6 +11,7 @@ export const en: Messages = {
     label: "Generation mode",
     size: "By size",
     bulk: "Bulk",
+    sample: "Sample PDF",
   },
   form: {
     fileType: "File type",
@@ -53,6 +54,76 @@ export const en: Messages = {
     },
     actions: {
       generate: "Generate ZIP and download",
+      generating: "Generating…",
+    },
+  },
+  sample: {
+    form: {
+      pageCount: "Number of pages",
+      pageCountDescription: "Choose from 1 to 1,000 pages (A4 portrait)",
+      pageCountUnits: "pages",
+      style: "Content style",
+      embedFont: "Embed fonts",
+      embedFontDescription:
+        "Loads M PLUS 1p (about 1.7 MB) and embeds only the glyphs used. When off, no fonts are embedded and the viewer's fonts are used",
+      preview: "Output",
+      previewPages: "pages",
+      previewEmbedded: "fonts embedded",
+      previewNotEmbedded: "fonts not embedded",
+      encryption: "Encryption",
+      password: "Password",
+      passwordDescription:
+        "Required to open the PDF. 1–32 ASCII letters, digits, and symbols",
+      passwordInvalid: "Use 1–32 ASCII letters, digits, and symbols",
+      previewPassword: "password",
+    },
+    encryptions: {
+      none: {
+        label: "No encryption",
+        description: "Writes the PDF without encryption",
+      },
+      "no-password": {
+        label: "Encrypt (no password)",
+        description: "Encrypts with AES-256. Opens without a password",
+      },
+      password: {
+        label: "Encrypt (with password)",
+        description: "Encrypts with AES-256 and asks for a password to open",
+      },
+    },
+    styles: {
+      english: {
+        label: "English text",
+        description: "Headings and Lorem ipsum paragraphs",
+      },
+      japanese: {
+        label: "Japanese text",
+        description: "Headings and Japanese placeholder text",
+      },
+      table: {
+        label: "Table",
+        description: "A product-list style table of rows and columns",
+      },
+      shapes: {
+        label: "Shapes",
+        description: "Colored rectangles, circles, triangles, and lines",
+      },
+      numbers: {
+        label: "Page numbers",
+        description: "A large page number on each page",
+      },
+      blank: {
+        label: "Blank",
+        description: "Empty pages",
+      },
+      mixed: {
+        label: "Mixed",
+        description:
+          "Cycles through English, Japanese, table, shapes, and page numbers",
+      },
+    },
+    actions: {
+      generate: "Generate PDF and download",
       generating: "Generating…",
     },
   },

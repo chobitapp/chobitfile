@@ -3,6 +3,7 @@ import { MAX_TARGET_BYTES } from "../lib/sizes";
 import {
   parseBulkGenerateRequest,
   parseGenerateRequest,
+  parseSamplePdfGenerateRequest,
   parseWorkerRequest,
 } from "./validate-request";
 
@@ -241,5 +242,114 @@ describe("parseWorkerRequest", () => {
       }).mode,
     ).toBe("bulk");
     expect(parseWorkerRequest(validBase).mode).toBe("single");
+  });
+});
+
+describe("parseSamplePdfGenerateRequest", () => {
+  const validSample = {
+    mode: "sample",
+    style: "japanese",
+    pageCount: 12,
+    filename: "chobitfile-sample-japanese-12p.pdf",
+  };
+
+  it("accepts a valid sample request and defaults embedFont to false", () => {
+    expect(parseSamplePdfGenerateRequest(validSample)).toEqual({
+      ...validSample,
+      embedFont: false,
+      encryption: "none",
+    });
+    expect(parseWorkerRequest(validSample).mode).toBe("sample");
+  });
+
+  it("rejects invalid style", () => {
+    expect(() =>
+      parseSamplePdfGenerateRequest({ ...validSample, style: "comic" }),
+    ).toThrow(/style/);
+  });
+
+  it.each([0, 1001, 2.5, "10"])("rejects invalid pageCount %s", (pageCount) => {
+    expect(() =>
+      parseSamplePdfGenerateRequest({ ...validSample, pageCount }),
+    ).toThrow(/page count/);
+  });
+
+  it("accepts embedFont", () => {
+    expect(
+      parseSamplePdfGenerateRequest({
+        ...validSample,
+        filename: "chobitfile-sample-japanese-12p-embedded.pdf",
+        embedFont: true,
+      }).embedFont,
+    ).toBe(true);
+  });
+
+  it("rejects non-boolean embedFont", () => {
+    expect(() =>
+      parseSamplePdfGenerateRequest({ ...validSample, embedFont: "yes" }),
+    ).toThrow(/embedFont/);
+  });
+
+  it("accepts encryption without a password", () => {
+    expect(
+      parseSamplePdfGenerateRequest({
+        ...validSample,
+        filename: "chobitfile-sample-japanese-12p-encrypted.pdf",
+        encryption: "no-password",
+      }),
+    ).toMatchObject({ encryption: "no-password" });
+  });
+
+  it("accepts encryption with a password", () => {
+    expect(
+      parseSamplePdfGenerateRequest({
+        ...validSample,
+        filename: "chobitfile-sample-japanese-12p-password.pdf",
+        encryption: "password",
+        password: "s3cret!",
+      }),
+    ).toMatchObject({ encryption: "password", password: "s3cret!" });
+  });
+
+  it("rejects invalid encryption", () => {
+    expect(() =>
+      parseSamplePdfGenerateRequest({ ...validSample, encryption: "rc4" }),
+    ).toThrow(/encryption/);
+  });
+
+  it.each([undefined, "", "パスワード", "a".repeat(33), 1234])(
+    "rejects invalid password %s",
+    (password) => {
+      expect(() =>
+        parseSamplePdfGenerateRequest({
+          ...validSample,
+          encryption: "password",
+          password,
+        }),
+      ).toThrow(/password/);
+    },
+  );
+
+  it("rejects a password without password encryption", () => {
+    expect(() =>
+      parseSamplePdfGenerateRequest({
+        ...validSample,
+        encryption: "no-password",
+        password: "s3cret!",
+      }),
+    ).toThrow(/password/);
+  });
+
+  it("rejects unexpected filename", () => {
+    expect(() =>
+      parseSamplePdfGenerateRequest({
+        ...validSample,
+        filename: "../evil.pdf",
+      }),
+    ).toThrow(/filename/);
+  });
+
+  it("is not accepted as a single request", () => {
+    expect(() => parseGenerateRequest(validSample)).toThrow(/single/);
   });
 });

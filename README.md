@@ -8,6 +8,18 @@ Max size: 100 MB
 - Web: https://chobitfile.nanabit.dev
 - CLI: `chobitfile`
 
+The web app can also generate sample PDFs: choose the number of pages (1–1,000)
+and a content style (English text, Japanese text, table, shapes, page numbers,
+blank, or mixed). Everything runs in the browser.
+Fonts can optionally be embedded: the bundled M PLUS 1p is subset to the glyphs
+used. Without embedding, the PDF references standard fonts by name.
+Sample PDFs can also be encrypted with AES-256 (PDF 2.0, revision 6), either
+without an open password (opens without a prompt) or with a password of 1–32
+printable ASCII characters. All permissions are granted.
+
+M PLUS 1p (`public/fonts/MPLUS1p-Regular.ttf`) is licensed under the SIL Open
+Font License 1.1 (`public/fonts/MPLUS1p-OFL.txt`).
+
 ## CLI
 
 ```bash

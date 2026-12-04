@@ -1,3 +1,5 @@
+import type { SamplePdfEncryption, SamplePdfStyle } from "../../lib/types";
+
 export const ja = {
   meta: {
     title:
@@ -9,6 +11,7 @@ export const ja = {
     label: "生成モード",
     size: "サイズ指定",
     bulk: "大量生成",
+    sample: "サンプル PDF",
   },
   form: {
     fileType: "ファイル形式",
@@ -54,6 +57,77 @@ export const ja = {
       generating: "生成中…",
     },
   },
+  sample: {
+    form: {
+      pageCount: "ページ数",
+      pageCountDescription: "1〜1,000 ページまで指定できます（A4 縦）",
+      pageCountUnits: "ページ",
+      style: "内容のスタイル",
+      embedFont: "フォントを埋め込む",
+      embedFontDescription:
+        "M PLUS 1p（約 1.7 MB）を読み込み、使った文字だけを PDF に埋め込みます。オフのときは埋め込まず、閲覧環境のフォントで表示されます",
+      preview: "生成内容",
+      previewPages: "ページ",
+      previewEmbedded: "フォント埋め込み",
+      previewNotEmbedded: "フォント埋め込みなし",
+      encryption: "暗号化",
+      password: "パスワード",
+      passwordDescription:
+        "開くときに入力するパスワードです。半角の英数字と記号で 1〜32 文字",
+      passwordInvalid: "半角の英数字と記号で 1〜32 文字にしてください",
+      previewPassword: "パスワード",
+    },
+    encryptions: {
+      none: {
+        label: "暗号化しない",
+        description: "暗号化せずに書き出します",
+      },
+      "no-password": {
+        label: "暗号化する（パスワードなし）",
+        description:
+          "AES-256 で暗号化します。開くときにパスワードは求められません",
+      },
+      password: {
+        label: "暗号化する（パスワードあり）",
+        description: "AES-256 で暗号化し、開くときにパスワードを求めます",
+      },
+    },
+    styles: {
+      english: {
+        label: "英文テキスト",
+        description: "見出しと Lorem ipsum の段落",
+      },
+      japanese: {
+        label: "日本語テキスト",
+        description: "見出しと日本語のダミー文章",
+      },
+      table: {
+        label: "表",
+        description: "商品一覧のような行と列の表",
+      },
+      shapes: {
+        label: "図形",
+        description: "色付きの四角形・円・三角形・線",
+      },
+      numbers: {
+        label: "ページ番号",
+        description: "ページ番号を大きく表示",
+      },
+      blank: {
+        label: "白紙",
+        description: "何も描かれていないページ",
+      },
+      mixed: {
+        label: "ミックス",
+        description:
+          "ページごとに英文・日本語・表・図形・ページ番号を順に切り替え",
+      },
+    },
+    actions: {
+      generate: "PDF を生成してダウンロード",
+      generating: "生成中…",
+    },
+  },
   sections: {
     image: "画像",
     document: "ドキュメント",
@@ -89,6 +163,7 @@ export type Messages = {
     label: string;
     size: string;
     bulk: string;
+    sample: string;
   };
   form: {
     fileType: string;
@@ -126,6 +201,43 @@ export type Messages = {
       previewNameRandomJa: string;
       typesRequired: string;
     };
+    actions: {
+      generate: string;
+      generating: string;
+    };
+  };
+  sample: {
+    form: {
+      pageCount: string;
+      pageCountDescription: string;
+      pageCountUnits: string;
+      style: string;
+      embedFont: string;
+      embedFontDescription: string;
+      preview: string;
+      previewPages: string;
+      previewEmbedded: string;
+      previewNotEmbedded: string;
+      encryption: string;
+      password: string;
+      passwordDescription: string;
+      passwordInvalid: string;
+      previewPassword: string;
+    };
+    encryptions: Record<
+      SamplePdfEncryption,
+      {
+        label: string;
+        description: string;
+      }
+    >;
+    styles: Record<
+      SamplePdfStyle,
+      {
+        label: string;
+        description: string;
+      }
+    >;
     actions: {
       generate: string;
       generating: string;
