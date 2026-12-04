@@ -107,10 +107,18 @@ async function handleSamplePdf(
     request.embedFont === true && request.style !== "blank"
       ? await loadEmbedFont()
       : undefined;
-  const bytes = generateSamplePdf({
+  const encryption = request.encryption ?? "none";
+  const bytes = await generateSamplePdf({
     pageCount: request.pageCount,
     style: request.style,
     embedFont,
+    encryption:
+      encryption === "none"
+        ? undefined
+        : {
+            userPassword:
+              encryption === "password" ? (request.password ?? "") : "",
+          },
   });
   return {
     ok: true,

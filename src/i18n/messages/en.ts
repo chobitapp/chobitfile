@@ -70,6 +70,26 @@ export const en: Messages = {
       previewPages: "pages",
       previewEmbedded: "fonts embedded",
       previewNotEmbedded: "fonts not embedded",
+      encryption: "Encryption",
+      password: "Password",
+      passwordDescription:
+        "Required to open the PDF. 1–32 ASCII letters, digits, and symbols",
+      passwordInvalid: "Use 1–32 ASCII letters, digits, and symbols",
+      previewPassword: "password",
+    },
+    encryptions: {
+      none: {
+        label: "No encryption",
+        description: "Writes the PDF without encryption",
+      },
+      "no-password": {
+        label: "Encrypt (no password)",
+        description: "Encrypts with AES-256. Opens without a password",
+      },
+      password: {
+        label: "Encrypt (with password)",
+        description: "Encrypts with AES-256 and asks for a password to open",
+      },
     },
     styles: {
       english: {

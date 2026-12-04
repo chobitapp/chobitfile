@@ -16,6 +16,7 @@ import {
 import { Selector } from "@astryxdesign/core/Selector";
 import { Switch } from "@astryxdesign/core/Switch";
 import { Text } from "@astryxdesign/core/Text";
+import { TextInput } from "@astryxdesign/core/TextInput";
 import { VStack } from "@astryxdesign/core/VStack";
 import { useCallback, useMemo, useState } from "react";
 import { useGenerateFile } from "./hooks/useGenerateFile";
@@ -27,6 +28,7 @@ import {
   buildFilename,
   buildSamplePdfFilename,
 } from "./lib/filename";
+import { isValidSamplePdfPassword } from "./lib/password";
 import { toGeneratorParams } from "./lib/query";
 import { targetBytesFor } from "./lib/sizes";
 import {
@@ -41,15 +43,19 @@ import {
   DEFAULT_BULK_NAME_MODE,
   DEFAULT_BULK_TYPES,
   DEFAULT_SAMPLE_PDF_EMBED_FONT,
+  DEFAULT_SAMPLE_PDF_ENCRYPTION,
   DEFAULT_SAMPLE_PDF_PAGES,
+  DEFAULT_SAMPLE_PDF_PASSWORD,
   DEFAULT_SAMPLE_PDF_STYLE,
   FILE_TYPE_LABELS,
   FILE_TYPES,
   type FileType,
   type GenerateMode,
+  SAMPLE_PDF_ENCRYPTIONS,
   SAMPLE_PDF_PAGES_MAX,
   SAMPLE_PDF_PAGES_MIN,
   SAMPLE_PDF_STYLES,
+  type SamplePdfEncryption,
   type SamplePdfStyle,
   SIZE_MB_OPTIONS,
   type SizeMb,
@@ -108,6 +114,14 @@ function AppInner() {
   const [sampleEmbedFont, setSampleEmbedFont] = useState(
     DEFAULT_SAMPLE_PDF_EMBED_FONT,
   );
+  const [sampleEncryption, setSampleEncryption] = useState<SamplePdfEncryption>(
+    DEFAULT_SAMPLE_PDF_ENCRYPTION,
+  );
+  const [samplePassword, setSamplePassword] = useState(
+    DEFAULT_SAMPLE_PDF_PASSWORD,
+  );
+  const isSamplePasswordValid =
+    sampleEncryption !== "password" || isValidSamplePdfPassword(samplePassword);
 
   const target = targetBytesFor(params.sizeMb, params.boundary);
   const filename = buildFilename(params.type, params.sizeMb, params.boundary);
@@ -162,10 +176,20 @@ function AppInner() {
       })),
     [t],
   );
+  const sampleEncryptionOptions = useMemo(
+    () =>
+      SAMPLE_PDF_ENCRYPTIONS.map((encryption) => ({
+        value: encryption,
+        label: t.sample.encryptions[encryption].label,
+        description: t.sample.encryptions[encryption].description,
+      })),
+    [t],
+  );
   const samplePdfFilename = buildSamplePdfFilename(
     sampleStyle,
     samplePageCount,
     sampleEmbedFont,
+    sampleEncryption,
   );
 
   const sizeOptions = useMemo(
@@ -490,6 +514,40 @@ npm i -g chobitfile`;
                     labelSpacing="spread"
                     isDisabled={isGenerating}
                   />
+
+                  <Selector
+                    label={t.sample.form.encryption}
+                    value={sampleEncryption}
+                    onChange={(value) =>
+                      setSampleEncryption(value as SamplePdfEncryption)
+                    }
+                    options={sampleEncryptionOptions}
+                    description={
+                      t.sample.encryptions[sampleEncryption].description
+                    }
+                    isDisabled={isGenerating}
+                  />
+
+                  {sampleEncryption === "password" ? (
+                    <TextInput
+                      label={t.sample.form.password}
+                      description={t.sample.form.passwordDescription}
+                      value={samplePassword}
+                      onChange={setSamplePassword}
+                      isRequired
+                      autoComplete="off"
+                      status={
+                        isSamplePasswordValid
+                          ? undefined
+                          : {
+                              type: "error",
+                              message: t.sample.form.passwordInvalid,
+                            }
+                      }
+                      statusVariant="detached"
+                      isDisabled={isGenerating}
+                    />
+                  ) : null}
                 </FormLayout>
 
                 <VStack gap={1}>
@@ -503,7 +561,11 @@ npm i -g chobitfile`;
                     {t.sample.styles[sampleStyle].label} /{" "}
                     {sampleEmbedFont
                       ? t.sample.form.previewEmbedded
-                      : t.sample.form.previewNotEmbedded}
+                      : t.sample.form.previewNotEmbedded}{" "}
+                    / {t.sample.encryptions[sampleEncryption].label}
+                    {sampleEncryption === "password"
+                      ? ` / ${t.sample.form.previewPassword}: ${samplePassword}`
+                      : ""}
                   </Text>
                 </VStack>
 
@@ -525,12 +587,14 @@ npm i -g chobitfile`;
                   }
                   variant="primary"
                   isLoading={isGenerating}
-                  isDisabled={isGenerating}
+                  isDisabled={isGenerating || !isSamplePasswordValid}
                   onClick={() => {
                     void generateSamplePdf({
                       style: sampleStyle,
                       pageCount: samplePageCount,
                       embedFont: sampleEmbedFont,
+                      encryption: sampleEncryption,
+                      password: samplePassword,
                     });
                   }}
                 />

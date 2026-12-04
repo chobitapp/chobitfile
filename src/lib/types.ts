@@ -115,6 +115,21 @@ export const DEFAULT_SAMPLE_PDF_EMBED_FONT = false;
  */
 export const SAMPLE_PDF_EMBED_FONT_URL = "/fonts/MPLUS1p-Regular.ttf";
 
+/**
+ * サンプル PDF の暗号化。
+ * no-password は暗号化するが開くのにパスワードが要らない（ユーザーパスワードが空）。
+ * password は開くときにパスワードを求める
+ */
+export const SAMPLE_PDF_ENCRYPTIONS = [
+  "none",
+  "no-password",
+  "password",
+] as const;
+export type SamplePdfEncryption = (typeof SAMPLE_PDF_ENCRYPTIONS)[number];
+export const DEFAULT_SAMPLE_PDF_ENCRYPTION: SamplePdfEncryption = "none";
+export const DEFAULT_SAMPLE_PDF_PASSWORD = "chobitfile";
+export const SAMPLE_PDF_PASSWORD_MAX_LENGTH = 32;
+
 /** @deprecated 互換用。DEFAULT_GENERATOR_PARAMS を使う */
 export const DEFAULT_PARAMS = DEFAULT_GENERATOR_PARAMS;
 

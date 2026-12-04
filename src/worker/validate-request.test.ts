@@ -257,6 +257,7 @@ describe("parseSamplePdfGenerateRequest", () => {
     expect(parseSamplePdfGenerateRequest(validSample)).toEqual({
       ...validSample,
       embedFont: false,
+      encryption: "none",
     });
     expect(parseWorkerRequest(validSample).mode).toBe("sample");
   });
@@ -287,6 +288,56 @@ describe("parseSamplePdfGenerateRequest", () => {
     expect(() =>
       parseSamplePdfGenerateRequest({ ...validSample, embedFont: "yes" }),
     ).toThrow(/embedFont/);
+  });
+
+  it("accepts encryption without a password", () => {
+    expect(
+      parseSamplePdfGenerateRequest({
+        ...validSample,
+        filename: "chobitfile-sample-japanese-12p-encrypted.pdf",
+        encryption: "no-password",
+      }),
+    ).toMatchObject({ encryption: "no-password" });
+  });
+
+  it("accepts encryption with a password", () => {
+    expect(
+      parseSamplePdfGenerateRequest({
+        ...validSample,
+        filename: "chobitfile-sample-japanese-12p-password.pdf",
+        encryption: "password",
+        password: "s3cret!",
+      }),
+    ).toMatchObject({ encryption: "password", password: "s3cret!" });
+  });
+
+  it("rejects invalid encryption", () => {
+    expect(() =>
+      parseSamplePdfGenerateRequest({ ...validSample, encryption: "rc4" }),
+    ).toThrow(/encryption/);
+  });
+
+  it.each([undefined, "", "パスワード", "a".repeat(33), 1234])(
+    "rejects invalid password %s",
+    (password) => {
+      expect(() =>
+        parseSamplePdfGenerateRequest({
+          ...validSample,
+          encryption: "password",
+          password,
+        }),
+      ).toThrow(/password/);
+    },
+  );
+
+  it("rejects a password without password encryption", () => {
+    expect(() =>
+      parseSamplePdfGenerateRequest({
+        ...validSample,
+        encryption: "no-password",
+        password: "s3cret!",
+      }),
+    ).toThrow(/password/);
   });
 
   it("rejects unexpected filename", () => {

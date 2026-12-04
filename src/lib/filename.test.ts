@@ -64,5 +64,21 @@ describe("filename", () => {
     expect(
       isValidSamplePdfFilename("chobitfile-sample-table-3p-embedded.pdf"),
     ).toBe(true);
+    expect(buildSamplePdfFilename("table", 3, false, "no-password")).toBe(
+      "chobitfile-sample-table-3p-encrypted.pdf",
+    );
+    expect(buildSamplePdfFilename("table", 3, true, "password")).toBe(
+      "chobitfile-sample-table-3p-embedded-password.pdf",
+    );
+    expect(
+      isValidSamplePdfFilename(
+        "chobitfile-sample-table-3p-embedded-password.pdf",
+      ),
+    ).toBe(true);
+    expect(
+      isValidSamplePdfFilename(
+        "chobitfile-sample-table-3p-password-embedded.pdf",
+      ),
+    ).toBe(false);
   });
 });

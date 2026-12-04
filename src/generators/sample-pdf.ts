@@ -1,4 +1,5 @@
 import type { SamplePdfStyle } from "../lib/types";
+import { createPdfEncryptor } from "./pdf-encryption";
 import { PdfWriter } from "./pdf-writer";
 import {
   createRandom,
@@ -31,6 +32,11 @@ export type SamplePdfOptions = {
    * 省略時は埋め込まず、標準フォントと日本語フォントを名前で参照する
    */
   embedFont?: TrueTypeFont;
+  /**
+   * 指定すると AES-256 で暗号化する。userPassword が空文字列なら開くのにパスワードが要らない。
+   * 省略時は暗号化しない
+   */
+  encryption?: { userPassword: string };
 };
 
 /** 1 ページに描く内容。mixed は生成時にこのどれかへ展開する */
@@ -530,13 +536,17 @@ function pdfDate(date: Date): string {
   return `D:${date.getUTCFullYear()}${p(date.getUTCMonth() + 1)}${p(date.getUTCDate())}${p(date.getUTCHours())}${p(date.getUTCMinutes())}${p(date.getUTCSeconds())}Z`;
 }
 
-export function generateSamplePdf(options: SamplePdfOptions): Uint8Array {
-  const { pageCount, style } = options;
+export async function generateSamplePdf(
+  options: SamplePdfOptions,
+): Promise<Uint8Array> {
+  const { pageCount, style, encryption } = options;
   if (!Number.isInteger(pageCount) || pageCount <= 0) {
     throw new Error(`不正なページ数: ${pageCount}`);
   }
 
-  const writer = new PdfWriter();
+  // AES-256（/R 6）は PDF 1.7 の Adobe 拡張レベル 8 として宣言する。
+  // PDF 2.0 と名乗るより、古い閲覧ソフトでも開ける見込みが高い
+  const writer = new PdfWriter(encryption ? "1.7" : "1.4");
   const catalogId = writer.reserve();
   const pagesId = writer.reserve();
   const infoId = writer.add(
@@ -572,11 +582,20 @@ export function generateSamplePdf(options: SamplePdfOptions): Uint8Array {
     resourcesId,
     fontEntries ? `<< /Font << ${fontEntries} >> >>` : "<< >>",
   );
-  writer.set(catalogId, `<< /Type /Catalog /Pages ${pagesId} 0 R >>`);
+  const extensions = encryption
+    ? " /Extensions << /ADBE << /BaseVersion /1.7 /ExtensionLevel 8 >> >>"
+    : "";
+  writer.set(
+    catalogId,
+    `<< /Type /Catalog /Pages ${pagesId} 0 R${extensions} >>`,
+  );
   writer.set(
     pagesId,
     `<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(" ")}] /Count ${pageCount} >>`,
   );
 
+  if (encryption) {
+    await writer.encrypt(await createPdfEncryptor(encryption));
+  }
   return writer.build(catalogId, infoId);
 }

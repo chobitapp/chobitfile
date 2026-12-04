@@ -1,4 +1,4 @@
-import type { SamplePdfStyle } from "../../lib/types";
+import type { SamplePdfEncryption, SamplePdfStyle } from "../../lib/types";
 
 export const ja = {
   meta: {
@@ -70,6 +70,27 @@ export const ja = {
       previewPages: "ページ",
       previewEmbedded: "フォント埋め込み",
       previewNotEmbedded: "フォント埋め込みなし",
+      encryption: "暗号化",
+      password: "パスワード",
+      passwordDescription:
+        "開くときに入力するパスワードです。半角の英数字と記号で 1〜32 文字",
+      passwordInvalid: "半角の英数字と記号で 1〜32 文字にしてください",
+      previewPassword: "パスワード",
+    },
+    encryptions: {
+      none: {
+        label: "暗号化しない",
+        description: "暗号化せずに書き出します",
+      },
+      "no-password": {
+        label: "暗号化する（パスワードなし）",
+        description:
+          "AES-256 で暗号化します。開くときにパスワードは求められません",
+      },
+      password: {
+        label: "暗号化する（パスワードあり）",
+        description: "AES-256 で暗号化し、開くときにパスワードを求めます",
+      },
     },
     styles: {
       english: {
@@ -197,7 +218,19 @@ export type Messages = {
       previewPages: string;
       previewEmbedded: string;
       previewNotEmbedded: string;
+      encryption: string;
+      password: string;
+      passwordDescription: string;
+      passwordInvalid: string;
+      previewPassword: string;
     };
+    encryptions: Record<
+      SamplePdfEncryption,
+      {
+        label: string;
+        description: string;
+      }
+    >;
     styles: Record<
       SamplePdfStyle,
       {

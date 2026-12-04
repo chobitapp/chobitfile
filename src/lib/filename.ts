@@ -8,6 +8,7 @@ import {
   SAMPLE_PDF_PAGES_MAX,
   SAMPLE_PDF_PAGES_MIN,
   SAMPLE_PDF_STYLES,
+  type SamplePdfEncryption,
   type SamplePdfStyle,
   SIZE_MB_OPTIONS,
   type SizeMb,
@@ -54,15 +55,23 @@ export function isValidBulkZipFilename(filename: string): boolean {
 
 /** サンプル PDF のダウンロード名 */
 export const SAMPLE_PDF_FILENAME_PATTERN = new RegExp(
-  `^chobitfile-sample-(${SAMPLE_PDF_STYLES.join("|")})-(\\d+)p(-embedded)?\\.pdf$`,
+  `^chobitfile-sample-(${SAMPLE_PDF_STYLES.join("|")})-(\\d+)p(-embedded)?(-encrypted|-password)?\\.pdf$`,
 );
+
+/** 暗号化の種類ごとのファイル名の末尾。パスワードそのものは名前に入れない */
+const ENCRYPTION_SUFFIXES: Record<SamplePdfEncryption, string> = {
+  none: "",
+  "no-password": "-encrypted",
+  password: "-password",
+};
 
 export function buildSamplePdfFilename(
   style: SamplePdfStyle,
   pageCount: number,
   embedFont = false,
+  encryption: SamplePdfEncryption = "none",
 ): string {
-  const suffix = embedFont ? "-embedded" : "";
+  const suffix = `${embedFont ? "-embedded" : ""}${ENCRYPTION_SUFFIXES[encryption]}`;
   return `chobitfile-sample-${style}-${pageCount}p${suffix}.pdf`;
 }
 

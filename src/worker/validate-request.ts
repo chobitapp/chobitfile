@@ -5,6 +5,7 @@ import {
   isValidFilename,
   isValidSamplePdfFilename,
 } from "../lib/filename";
+import { isValidSamplePdfPassword } from "../lib/password";
 import { MAX_TARGET_BYTES } from "../lib/sizes";
 import {
   BOUNDARY_MODES,
@@ -19,9 +20,11 @@ import {
   DEFAULT_BULK_NAME_MODE,
   FILE_TYPES,
   type FileType,
+  SAMPLE_PDF_ENCRYPTIONS,
   SAMPLE_PDF_PAGES_MAX,
   SAMPLE_PDF_PAGES_MIN,
   SAMPLE_PDF_STYLES,
+  type SamplePdfEncryption,
   type SamplePdfStyle,
   SIZE_MB_OPTIONS,
   type SizeMb,
@@ -56,6 +59,10 @@ export type SamplePdfGenerateRequest = {
   filename: string;
   /** フォントを埋め込むか（省略時 false） */
   embedFont?: boolean;
+  /** 暗号化の種類（省略時 none） */
+  encryption?: SamplePdfEncryption;
+  /** 開くときのパスワード。encryption が password のときだけ必須で、それ以外では渡さない */
+  password?: string;
 };
 
 export type WorkerRequest =
@@ -259,7 +266,7 @@ export function parseSamplePdfGenerateRequest(
     throw new Error("Expected sample PDF generate request");
   }
 
-  const { style, pageCount, filename, embedFont } = data;
+  const { style, pageCount, filename, embedFont, encryption, password } = data;
 
   if (
     typeof style !== "string" ||
@@ -287,12 +294,33 @@ export function parseSamplePdfGenerateRequest(
     throw new Error(`Invalid sample PDF embedFont: ${String(embedFont)}`);
   }
 
+  let resolvedEncryption: SamplePdfEncryption = "none";
+  if (encryption !== undefined) {
+    if (
+      typeof encryption !== "string" ||
+      !(SAMPLE_PDF_ENCRYPTIONS as readonly string[]).includes(encryption)
+    ) {
+      throw new Error(`Invalid sample PDF encryption: ${String(encryption)}`);
+    }
+    resolvedEncryption = encryption as SamplePdfEncryption;
+  }
+
+  if (resolvedEncryption === "password") {
+    if (typeof password !== "string" || !isValidSamplePdfPassword(password)) {
+      throw new Error("Invalid sample PDF password");
+    }
+  } else if (password !== undefined) {
+    throw new Error("Sample PDF password is only allowed with encryption");
+  }
+
   return {
     mode: "sample",
     style: style as SamplePdfStyle,
     pageCount,
     filename,
     embedFont: embedFont === true,
+    encryption: resolvedEncryption,
+    ...(resolvedEncryption === "password" ? { password } : {}),
   };
 }
 

@@ -13,6 +13,7 @@ import type {
   BulkNameMode,
   FileType,
   GeneratorParams,
+  SamplePdfEncryption,
   SamplePdfStyle,
 } from "../lib/types";
 import type {
@@ -37,6 +38,9 @@ export type SamplePdfGenerateParams = {
   style: SamplePdfStyle;
   pageCount: number;
   embedFont: boolean;
+  encryption: SamplePdfEncryption;
+  /** encryption が password のときだけ使う */
+  password: string;
 };
 
 export function useGenerateFile() {
@@ -175,8 +179,13 @@ export function useGenerateFile() {
             params.style,
             params.pageCount,
             params.embedFont,
+            params.encryption,
           ),
           embedFont: params.embedFont,
+          encryption: params.encryption,
+          ...(params.encryption === "password"
+            ? { password: params.password }
+            : {}),
         });
 
         if (!response.ok) {
