@@ -21,4 +21,15 @@ describe("generatePptx", () => {
     expect(asText.includes("ppt/slides/slide1.xml")).toBe(true);
     expect(asText.includes("ppt/padding.bin")).toBe(true);
   });
+
+  it("presentation.xml がスライドマスターを sldMasterIdLst で参照する", () => {
+    // PowerPoint は sldMasterIdLst の無いファイルを壊れたものとして扱う
+    const asText = new TextDecoder("latin1").decode(
+      generatePptx(targetBytesFor(1, "exact")),
+    );
+    expect(asText).toContain('<p:sldMasterId id="2147483648" r:id="rId2"/>');
+    expect(asText).toContain(
+      'Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster"',
+    );
+  });
 });
