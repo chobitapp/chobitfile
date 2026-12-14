@@ -23,6 +23,9 @@ const ROOT_RELS = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 
 const PRESENTATION_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <p:presentation xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
+  <p:sldMasterIdLst>
+    <p:sldMasterId id="2147483648" r:id="rId2"/>
+  </p:sldMasterIdLst>
   <p:sldIdLst>
     <p:sldId id="256" r:id="rId1"/>
   </p:sldIdLst>
@@ -60,6 +63,9 @@ const SLIDE_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
             <a:off x="457200" y="2743200"/>
             <a:ext cx="8229600" cy="1371600"/>
           </a:xfrm>
+          <a:prstGeom prst="rect">
+            <a:avLst/>
+          </a:prstGeom>
         </p:spPr>
         <p:txBody>
           <a:bodyPr/>
@@ -130,6 +136,23 @@ const SLIDE_MASTER_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?
   <p:sldLayoutIdLst>
     <p:sldLayoutId id="2147483649" r:id="rId1"/>
   </p:sldLayoutIdLst>
+  <p:txStyles>
+    <p:titleStyle>
+      <a:lvl1pPr>
+        <a:defRPr sz="4400"/>
+      </a:lvl1pPr>
+    </p:titleStyle>
+    <p:bodyStyle>
+      <a:lvl1pPr>
+        <a:defRPr sz="3200"/>
+      </a:lvl1pPr>
+    </p:bodyStyle>
+    <p:otherStyle>
+      <a:lvl1pPr>
+        <a:defRPr sz="1800"/>
+      </a:lvl1pPr>
+    </p:otherStyle>
+  </p:txStyles>
 </p:sldMaster>
 `;
 
@@ -193,39 +216,49 @@ const THEME_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
       </a:bgFillStyleLst>
     </a:fmtScheme>
   </a:themeElements>
+  <a:objectDefaults/>
+  <a:extraClrSchemeLst/>
 </a:theme>
 `;
 
 const PADDING_NAME = "ppt/padding.bin";
 
+/**
+ * タグ間の改行とインデントを除いて UTF-8 にする。
+ * 一括生成の目標サイズ（10KB）に最小 PPTX が収まるよう、ソース上の整形分を削る。
+ */
+function compactXml(xml: string): Uint8Array {
+  return utf8(xml.replace(/>\s+</g, "><").trim());
+}
+
 function fixedEntries(): ZipEntry[] {
   return [
-    { name: "[Content_Types].xml", data: utf8(CONTENT_TYPES) },
-    { name: "_rels/.rels", data: utf8(ROOT_RELS) },
-    { name: "ppt/presentation.xml", data: utf8(PRESENTATION_XML) },
+    { name: "[Content_Types].xml", data: compactXml(CONTENT_TYPES) },
+    { name: "_rels/.rels", data: compactXml(ROOT_RELS) },
+    { name: "ppt/presentation.xml", data: compactXml(PRESENTATION_XML) },
     {
       name: "ppt/_rels/presentation.xml.rels",
-      data: utf8(PRESENTATION_RELS),
+      data: compactXml(PRESENTATION_RELS),
     },
-    { name: "ppt/slides/slide1.xml", data: utf8(SLIDE_XML) },
-    { name: "ppt/slides/_rels/slide1.xml.rels", data: utf8(SLIDE_RELS) },
+    { name: "ppt/slides/slide1.xml", data: compactXml(SLIDE_XML) },
+    { name: "ppt/slides/_rels/slide1.xml.rels", data: compactXml(SLIDE_RELS) },
     {
       name: "ppt/slideLayouts/slideLayout1.xml",
-      data: utf8(SLIDE_LAYOUT_XML),
+      data: compactXml(SLIDE_LAYOUT_XML),
     },
     {
       name: "ppt/slideLayouts/_rels/slideLayout1.xml.rels",
-      data: utf8(SLIDE_LAYOUT_RELS),
+      data: compactXml(SLIDE_LAYOUT_RELS),
     },
     {
       name: "ppt/slideMasters/slideMaster1.xml",
-      data: utf8(SLIDE_MASTER_XML),
+      data: compactXml(SLIDE_MASTER_XML),
     },
     {
       name: "ppt/slideMasters/_rels/slideMaster1.xml.rels",
-      data: utf8(SLIDE_MASTER_RELS),
+      data: compactXml(SLIDE_MASTER_RELS),
     },
-    { name: "ppt/theme/theme1.xml", data: utf8(THEME_XML) },
+    { name: "ppt/theme/theme1.xml", data: compactXml(THEME_XML) },
   ];
 }
 
