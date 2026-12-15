@@ -229,7 +229,7 @@ npm i -g chobitfile`;
             <HStack gap={3} hAlign="between" vAlign="center">
               <Heading level={1} className="brand-logo">
                 <img
-                  src="/favicon.png"
+                  src="/bit.png"
                   alt=""
                   width={28}
                   height={28}
