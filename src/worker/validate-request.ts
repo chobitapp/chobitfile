@@ -66,9 +66,7 @@ export type SamplePdfGenerateRequest = {
 };
 
 export type WorkerRequest =
-  | GenerateRequest
-  | BulkGenerateRequest
-  | SamplePdfGenerateRequest;
+  GenerateRequest | BulkGenerateRequest | SamplePdfGenerateRequest;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
