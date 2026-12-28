@@ -65,19 +65,9 @@ Examples:
   chobitfile generate -t json -s 1mb -o -
 `;
 
-/**
- * Parse argv after node/script.
- * The `generate` subcommand is optional.
- */
-export function parseCliArgs(argv: string[]): CliArgs {
-  const tokens = [...argv];
-  if (tokens[0] === "generate") {
-    tokens.shift();
-  }
-
-  let parsed: ReturnType<typeof parseArgs>;
+function parseTokens(tokens: string[]) {
   try {
-    parsed = parseArgs({
+    return parseArgs({
       args: tokens,
       options: {
         type: { type: "string", short: "t" },
@@ -97,7 +87,19 @@ export function parseCliArgs(argv: string[]): CliArgs {
     const message = error instanceof Error ? error.message : String(error);
     throw new CliUsageError(message);
   }
+}
 
+/**
+ * Parse argv after node/script.
+ * The `generate` subcommand is optional.
+ */
+export function parseCliArgs(argv: string[]): CliArgs {
+  const tokens = [...argv];
+  if (tokens[0] === "generate") {
+    tokens.shift();
+  }
+
+  const parsed = parseTokens(tokens);
   if (parsed.positionals.length > 0) {
     throw new CliUsageError(
       `Unknown argument(s): ${parsed.positionals.join(" ")}. See chobitfile --help`,
